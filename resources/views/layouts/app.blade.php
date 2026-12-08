@@ -101,6 +101,7 @@
                     @csrf
                     <button class="text-xs text-teal-200 hover:text-white">Cerrar sesión</button>
                 </form>
+                <p class="mt-3 px-1 text-[11px] text-slate-300">Versión {{ config('app.version') }}</p>
             </div>
         </aside>
 
@@ -217,6 +218,7 @@
                     Cerrar sesión
                 </button>
             </form>
+            <p class="mt-3 text-center text-[11px] text-slate-400">Versión {{ config('app.version') }}</p>
         </div>
 
         <nav class="bottom-nav" :class="{ 'has-open': sheet }" aria-label="Navegación principal">

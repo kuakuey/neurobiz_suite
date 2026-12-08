@@ -12,7 +12,7 @@ class AuthenticationTest extends TestCase
 
     public function test_login_screen_is_shown(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Ingresar');
+        $this->get('/login')->assertOk()->assertSee('Ingresar')->assertSee('Versión '.config('app.version'));
     }
 
     public function test_guest_is_redirected_to_login(): void
@@ -30,6 +30,7 @@ class AuthenticationTest extends TestCase
             ->assertSee('Tareas hoy')
             ->assertSee('Eventos hoy')
             ->assertSee('Notificaciones Hey!')
-            ->assertSee('Tareas y eventos');
+            ->assertSee('Tareas y eventos')
+            ->assertSee('Versión '.config('app.version'));
     }
 }

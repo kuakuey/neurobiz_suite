@@ -10,6 +10,23 @@ use Illuminate\Http\Request;
 
 class EventsController extends Controller
 {
+    /**
+     * Agenda: reuniones programadas de ahora en adelante.
+     * Acepta los mismos filtros que /events (from, to, calendar_id, status).
+     */
+    public function agendas(Request $request): JsonResponse
+    {
+        if (! $request->filled('from')) {
+            $request->merge(['from' => now()->toIso8601String()]);
+        }
+
+        if (! $request->filled('status')) {
+            $request->merge(['status' => 'scheduled']);
+        }
+
+        return $this->index($request);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate([

@@ -27,7 +27,12 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/reports')->assertOk()->assertSee('B2B abiertos');
         $this->get('/settings/integrations')->assertOk()->assertSee('Chatwoot');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');
-        $this->get('/settings/api-tester')->assertOk()->assertSee('Probar APIs');
+        $this->get('/settings/api-tester')->assertOk()
+            ->assertSee('Probar APIs')
+            ->assertSee('Crear calendario')
+            ->assertSee('Ver calendario')
+            ->assertSee('Ver productos')
+            ->assertSee('Ver agendas');
         $this->get('/agenda/eventos')->assertOk()->assertSee('Nuevo evento');
         $this->get('/productos')->assertOk()->assertSee('Productos');
         $this->get('/embed/chatwoot')->assertOk()->assertSee('Ficha CRM');

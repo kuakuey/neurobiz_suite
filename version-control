@@ -1,0 +1,12 @@
+1.0.0
+
+SemVer: MAYOR.MENOR.PARCHE
+La primera línea es la versión vigente. La app la lee desde ahí.
+
+Al subir un número, los de la derecha vuelven a 0.
+- MAYOR: cambio incompatible. Ejemplo: 1.4.2 → 2.0.0
+- MENOR: función nueva compatible. Ejemplo: 1.4.2 → 1.5.0
+- PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
+
+Historial
+- 1.0.0 — Inicio del control de versiones.

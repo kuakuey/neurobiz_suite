@@ -39,6 +39,7 @@
                 </div>
 
                 {{ $slot }}
+                <p class="mt-8 text-center text-xs text-slate-400">Versión {{ config('app.version') }}</p>
             </div>
         </main>
     </div>

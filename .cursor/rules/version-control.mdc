@@ -1,0 +1,16 @@
+---
+description: Sube la versión SemVer en version-control al entregar un cambio
+alwaysApply: true
+---
+
+Al terminar un cambio que el usuario pidió, actualiza `version-control` en la raíz del proyecto.
+
+1. Lee la primera línea. Es la versión vigente, en formato MAYOR.MENOR.PARCHE.
+2. Sube un solo número:
+   - MAYOR si el cambio es incompatible (una API, un dato o un flujo que ya existía deja de funcionar igual). MENOR y PARCHE quedan en 0.
+   - MENOR si agregas una función nueva y lo anterior sigue funcionando. PARCHE queda en 0.
+   - PARCHE si solo corriges un error.
+3. Escribe la versión nueva en la primera línea.
+4. Agrega al historial una línea: `- X.Y.Z — qué cambió`.
+
+No subas la versión por un cambio que el usuario no pidió, ni dos veces por el mismo cambio. No reescribas versiones que ya están en el historial.

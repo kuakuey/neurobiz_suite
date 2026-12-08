@@ -126,6 +126,78 @@ paths:
       responses:
         '200': { description: Fuentes }
         '401': { description: Sin token }
+  /calendars:
+    get:
+      summary: Ver calendarios
+      responses:
+        '200': { description: Lista de calendarios visibles para el token }
+        '401': { description: Sin token }
+    post:
+      summary: Crear calendario
+      description: El calendario queda a nombre del usuario del token. Sin `hours`, el horario es lunes a viernes de 09:00 a 17:00.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Comercial }
+                description: { type: string, nullable: true }
+                color: { type: string, example: "#7c3aed" }
+                timezone: { type: string, example: America/Guayaquil }
+                is_active: { type: boolean }
+                buffer_before_minutes: { type: integer }
+                buffer_after_minutes: { type: integer }
+                min_notice_minutes: { type: integer }
+                slot_interval_minutes: { type: integer, enum: [15, 20, 30, 60] }
+                max_meetings_per_day: { type: integer, nullable: true }
+                hours:
+                  type: array
+                  items:
+                    type: object
+                    required: [weekday, starts_at, ends_at]
+                    properties:
+                      weekday: { type: integer, minimum: 1, maximum: 7, description: 1 = lunes, 7 = domingo }
+                      starts_at: { type: string, example: "09:00" }
+                      ends_at: { type: string, example: "17:00" }
+      responses:
+        '201': { description: Calendario creado }
+        '401': { description: Sin token }
+        '422': { description: Datos inválidos }
+  /calendars/{id}:
+    get:
+      summary: Ver calendario
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Calendario con horario y excepciones }
+        '401': { description: Sin token }
+        '404': { description: No visible para este token }
+  /agendas:
+    get:
+      summary: Ver agendas
+      description: Reuniones programadas desde ahora. Los mismos filtros que /events; si omites from y status, usa desde ahora y status=scheduled.
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+        - in: query
+          name: calendar_id
+          schema: { type: integer }
+        - in: query
+          name: status
+          schema: { type: string, enum: [scheduled, completed, cancelled] }
+      responses:
+        '200': { description: Reuniones de la agenda }
+        '401': { description: Sin token }
   /products:
     get:
       summary: Catálogo de productos para n8n

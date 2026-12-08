@@ -30,8 +30,10 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     Route::get('/events', [EventsController::class, 'index']);
     Route::get('/events/{meeting}', [EventsController::class, 'show']);
+    Route::get('/agendas', [EventsController::class, 'agendas']);
 
     Route::get('/calendars', [CalendarsController::class, 'index']);
+    Route::post('/calendars', [CalendarsController::class, 'store']);
     Route::get('/calendars/{calendar}', [CalendarsController::class, 'show']);
 
     Route::get('/products', [ProductsController::class, 'index']);

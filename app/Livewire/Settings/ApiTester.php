@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Support\AgendaLabels;
 use Illuminate\Http\Request;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -26,6 +27,14 @@ class ApiTester extends Component
     public string $productQuery = '';
 
     public string $productType = '';
+
+    public string $calendarName = '';
+
+    public string $calendarDescription = '';
+
+    public string $calendarTimezone = 'America/Guayaquil';
+
+    public string $calendarColor = '#7c3aed';
 
     public ?string $apiToken = null;
 
@@ -93,22 +102,44 @@ class ApiTester extends Component
      */
     private function resolveRequest(): array
     {
+        $agendaQuery = array_filter([
+            'from' => $this->from ?: null,
+            'to' => $this->to ?: null,
+            'calendar_id' => $this->calendarId ?: null,
+            'status' => $this->status ?: null,
+        ]);
+
         return match ($this->endpoint) {
             'events.show' => ['GET', '/api/v1/events/'.$this->requiredId(), []],
+            'agendas.index' => ['GET', '/api/v1/agendas', $agendaQuery],
             'calendars.index' => ['GET', '/api/v1/calendars', []],
             'calendars.show' => ['GET', '/api/v1/calendars/'.$this->requiredId(), []],
+            'calendars.store' => ['POST', '/api/v1/calendars', $this->calendarPayload()],
             'products.index' => ['GET', '/api/v1/products', array_filter([
                 'q' => $this->productQuery ?: null,
                 'type' => $this->productType ?: null,
             ])],
             'products.show' => ['GET', '/api/v1/products/'.$this->requiredId(), []],
-            default => ['GET', '/api/v1/events', array_filter([
-                'from' => $this->from ?: null,
-                'to' => $this->to ?: null,
-                'calendar_id' => $this->calendarId ?: null,
-                'status' => $this->status ?: null,
-            ])],
+            default => ['GET', '/api/v1/events', $agendaQuery],
         };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function calendarPayload(): array
+    {
+        $name = trim($this->calendarName);
+        if ($name === '') {
+            throw new \InvalidArgumentException('Indica el nombre del calendario.');
+        }
+
+        return array_filter([
+            'name' => $name,
+            'description' => trim($this->calendarDescription) ?: null,
+            'timezone' => $this->calendarTimezone ?: null,
+            'color' => $this->calendarColor ?: null,
+        ]);
     }
 
     private function requiredId(): string
@@ -125,13 +156,17 @@ class ApiTester extends Component
     {
         return view('livewire.settings.api-tester', [
             'endpoints' => [
-                'events.index' => 'GET /api/v1/events',
-                'events.show' => 'GET /api/v1/events/{id}',
-                'calendars.index' => 'GET /api/v1/calendars',
-                'calendars.show' => 'GET /api/v1/calendars/{id}',
-                'products.index' => 'GET /api/v1/products',
-                'products.show' => 'GET /api/v1/products/{id}',
+                'calendars.store' => 'Crear calendario · POST /api/v1/calendars',
+                'calendars.show' => 'Ver calendario · GET /api/v1/calendars/{id}',
+                'calendars.index' => 'Ver calendarios · GET /api/v1/calendars',
+                'products.index' => 'Ver productos · GET /api/v1/products',
+                'products.show' => 'Ver producto · GET /api/v1/products/{id}',
+                'agendas.index' => 'Ver agendas · GET /api/v1/agendas',
+                'events.index' => 'Ver eventos · GET /api/v1/events',
+                'events.show' => 'Ver evento · GET /api/v1/events/{id}',
             ],
+            'timezones' => AgendaLabels::timezones(),
+            'colors' => AgendaLabels::colors(),
             'apiBase' => url('/api/v1'),
         ]);
     }

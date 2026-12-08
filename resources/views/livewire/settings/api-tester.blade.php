@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <x-page-header title="Probar APIs">
         <p class="page-subtitle">
-            Playground admin para verificar eventos, calendarios y productos. Base:
+            Playground admin para crear y ver calendarios, ver productos y ver agendas. Base:
             <code class="break-all rounded bg-slate-100 px-1 text-xs">{{ $apiBase }}</code>
         </p>
     </x-page-header>
@@ -40,7 +40,37 @@
             </div>
         @endif
 
-        @if ($endpoint === 'events.index')
+        @if ($endpoint === 'calendars.store')
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <label class="text-xs font-medium uppercase tracking-wide text-slate-500">Nombre</label>
+                    <input type="text" wire:model="calendarName" class="mt-1 w-full rounded-lg border-slate-300 text-sm" placeholder="Ej. Comercial">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="text-xs font-medium uppercase tracking-wide text-slate-500">Descripción</label>
+                    <input type="text" wire:model="calendarDescription" class="mt-1 w-full rounded-lg border-slate-300 text-sm" placeholder="Opcional">
+                </div>
+                <div>
+                    <label class="text-xs font-medium uppercase tracking-wide text-slate-500">Zona horaria</label>
+                    <select wire:model="calendarTimezone" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                        @foreach ($timezones as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs font-medium uppercase tracking-wide text-slate-500">Color</label>
+                    <select wire:model="calendarColor" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                        @foreach ($colors as $hex => $label)
+                            <option value="{{ $hex }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <p class="text-xs text-slate-500">Si no envías horario, queda de lunes a viernes, 09:00 a 17:00.</p>
+        @endif
+
+        @if (in_array($endpoint, ['events.index', 'agendas.index'], true))
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                     <label class="text-xs font-medium uppercase tracking-wide text-slate-500">From</label>
@@ -57,13 +87,16 @@
                 <div>
                     <label class="text-xs font-medium uppercase tracking-wide text-slate-500">Status</label>
                     <select wire:model="status" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                        <option value="">Cualquiera</option>
+                        <option value="">{{ $endpoint === 'agendas.index' ? 'Programadas (por defecto)' : 'Cualquiera' }}</option>
                         <option value="scheduled">scheduled</option>
                         <option value="completed">completed</option>
                         <option value="cancelled">cancelled</option>
                     </select>
                 </div>
             </div>
+            @if ($endpoint === 'agendas.index')
+                <p class="text-xs text-slate-500">Sin fechas, devuelve las reuniones programadas desde este momento.</p>
+            @endif
         @endif
 
         @if ($endpoint === 'products.index')

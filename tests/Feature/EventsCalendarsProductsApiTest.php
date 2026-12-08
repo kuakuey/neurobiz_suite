@@ -20,7 +20,9 @@ class EventsCalendarsProductsApiTest extends TestCase
     public function test_api_requires_authentication(): void
     {
         $this->getJson('/api/v1/events')->assertUnauthorized();
+        $this->getJson('/api/v1/agendas')->assertUnauthorized();
         $this->getJson('/api/v1/calendars')->assertUnauthorized();
+        $this->postJson('/api/v1/calendars', ['name' => 'Nuevo'])->assertUnauthorized();
         $this->getJson('/api/v1/products')->assertUnauthorized();
     }
 
@@ -76,6 +78,11 @@ class EventsCalendarsProductsApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('verified', true)
             ->assertJsonPath('data.id', $calendar->id);
+
+        $this->getJson('/api/v1/agendas')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $meeting->id)
+            ->assertJsonPath('data.0.title', 'Kickoff API');
 
         $this->getJson('/api/v1/products')
             ->assertOk()
@@ -140,5 +147,49 @@ class EventsCalendarsProductsApiTest extends TestCase
         $this->getJson('/api/v1/events/'.$meeting->id)->assertNotFound();
         $this->getJson('/api/v1/calendars/'.$calendar->id)->assertNotFound();
         $this->getJson('/api/v1/calendars')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/agendas')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_creates_a_calendar_for_the_token_owner(): void
+    {
+        $user = User::factory()->create(['role' => Role::Equipo]);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/calendars', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('name');
+
+        $response = $this->postJson('/api/v1/calendars', [
+            'name' => 'Comercial API',
+            'description' => 'Para n8n',
+            'timezone' => 'America/Guayaquil',
+            'color' => '#7c3aed',
+        ])->assertCreated();
+
+        $response
+            ->assertJsonPath('data.name', 'Comercial API')
+            ->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonPath('data.timezone', 'America/Guayaquil')
+            ->assertJsonCount(5, 'data.availabilities');
+
+        $this->assertDatabaseHas('calendars', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+            'name' => 'Comercial API',
+        ]);
+
+        $this->postJson('/api/v1/calendars', [
+            'name' => 'Solo sábado',
+            'hours' => [
+                ['weekday' => 6, 'starts_at' => '10:00', 'ends_at' => '13:00'],
+            ],
+        ])->assertCreated()->assertJsonCount(1, 'data.availabilities');
+
+        $this->postJson('/api/v1/calendars', [
+            'name' => 'Horario inválido',
+            'hours' => [
+                ['weekday' => 1, 'starts_at' => '18:00', 'ends_at' => '09:00'],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('hours');
     }
 }
