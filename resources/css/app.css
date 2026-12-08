@@ -6,6 +6,12 @@
     display: none !important;
 }
 
+/* La raíz de un componente Livewire (wire:snapshot) que solo teleporta
+   su contenido, o que está vacía, no debe ocupar hueco en flex, grid ni space-y. */
+[wire\:snapshot]:not(:has(> :not(template))) {
+    display: none !important;
+}
+
 /* Detalle de tarea Sinergia: 30% meta / 70% chat */
 .sinergia-task-layout {
     flex-direction: column;
@@ -391,7 +397,7 @@ body.nav-hidden {
     /* ---- Contenedor principal y alturas ---------------------------- */
     .app-main {
         @apply min-w-0 flex-1 px-4 pt-4 lg:px-8 xl:pb-6 xl:pt-6;
-        padding-bottom: calc(var(--nav-h) + var(--safe-b) + 1rem);
+        /* padding-bottom: calc(var(--nav-h) + var(--safe-b) + 1rem); */
     }
 
     .app-fill {

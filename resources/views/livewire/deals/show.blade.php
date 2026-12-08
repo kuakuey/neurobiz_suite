@@ -1,4 +1,4 @@
-<div class="grid gap-6 lg:grid-cols-3">
+<div class="grid gap-6 lg:grid-cols-3" wire:poll.60s.visible>
     <div class="space-y-4 lg:col-span-2">
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="text-xs uppercase tracking-wide text-slate-400">{{ $deal->pipeline?->name }}</div>

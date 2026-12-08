@@ -129,7 +129,7 @@ class MeetingModal extends Component
         }
 
         try {
-            $meeting = $meetings->schedule(
+            $meetings->schedule(
                 auth()->user(),
                 $calendar,
                 $data['title'],
@@ -152,7 +152,7 @@ class MeetingModal extends Component
 
         $this->open = false;
         session()->flash('status', 'Reunión creada.');
-        $this->dispatch('open-meeting-detail', id: $meeting->id);
+        $this->dispatch('meeting-saved');
     }
 
     public function render()

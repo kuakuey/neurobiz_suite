@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header :title="$meeting->title" :subtitle="$meeting->whenLabel().' · '.$meeting->status->label()" :back="route('agenda.meetings')" back-label="← Volver a reuniones">
         @if ($canEdit && $meeting->status->value === 'scheduled')
             <x-slot:actions>

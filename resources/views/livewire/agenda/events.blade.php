@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <livewire:agenda.calendar-modal />
     <livewire:agenda.meeting-modal />
     <livewire:agenda.meeting-detail-modal />

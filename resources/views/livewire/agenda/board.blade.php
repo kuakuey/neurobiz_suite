@@ -4,14 +4,11 @@
     <livewire:agenda.calendar-modal />
 
     <x-page-header title="Agenda" :subtitle="'Puedes ver todos los calendarios; solo editas los que creaste. Horarios en '.$timezone.'.'">
-        <x-slot:actions>
-            @if ($canCreate)
-                <button type="button" wire:click="$dispatchTo('agenda.meeting-modal', 'open-meeting', { date: '{{ $selectedDate }}' })" class="btn btn-secondary">Nueva reunión</button>
-                <a href="{{ route('agenda.links') }}" wire:navigate class="btn btn-primary">Compartir enlace</a>
-            @else
+        @unless ($canCreate)
+            <x-slot:actions>
                 <button type="button" wire:click="$dispatch('open-calendar')" class="btn btn-primary">Nuevo calendario</button>
-            @endif
-        </x-slot:actions>
+            </x-slot:actions>
+        @endunless
     </x-page-header>
 
     @if (! $hasCalendars)
@@ -65,9 +62,14 @@
         </section>
 
         <aside class="app-calendar-side flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="shrink-0 border-b border-slate-100 px-4 py-3">
-                <h3 class="font-semibold text-navy first-letter:uppercase">{{ $selectedLabel }}</h3>
-                <p class="mt-0.5 text-xs text-slate-500">Reuniones del día</p>
+            <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                <div class="min-w-0">
+                    <h3 class="font-semibold text-navy first-letter:uppercase">{{ $selectedLabel }}</h3>
+                    <p class="mt-0.5 text-xs text-slate-500">Reuniones del día</p>
+                </div>
+                @if ($canCreate)
+                    <button type="button" wire:click="$dispatchTo('agenda.meeting-modal', 'open-meeting', { date: '{{ $selectedDate }}' })" class="btn btn-primary btn-sm shrink-0">Nueva reunión</button>
+                @endif
             </div>
             <ul class="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
                 @forelse ($selectedMeetings as $meeting)

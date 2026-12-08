@@ -1,4 +1,4 @@
-<div class="space-y-6" x-data>
+<div class="space-y-6" x-data wire:poll.60s.visible>
     <x-page-header title="Pipeline" subtitle="Arrastra los deals entre etapas (en el teléfono, usa el selector de la tarjeta).">
         <x-slot:actions>
             <select wire:model.live="pipelineId" class="min-w-[10rem] flex-1 sm:flex-none">

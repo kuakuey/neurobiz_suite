@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Integraciones" subtitle="Chatwoot, n8n y registros de eventos." />
 
     <div class="flex flex-wrap gap-2">

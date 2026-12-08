@@ -1,4 +1,4 @@
-<div class="app-fill flex flex-col gap-3">
+<div class="app-fill flex flex-col gap-3" wire:poll.60s.visible>
     <x-page-header title="Hey!" subtitle="Conversaciones internas del equipo." />
 
     <div class="sinergia-hey-shell flex min-h-0 flex-1 gap-4">

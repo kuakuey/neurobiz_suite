@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <livewire:agenda.calendar-modal />
 
     <x-page-header title="Enlaces públicos" subtitle="Comparte tu disponibilidad para que otras personas reserven en tu agenda.">

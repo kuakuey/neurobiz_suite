@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Usuarios" :subtitle="$users->count().' '.($users->count() === 1 ? 'usuario' : 'usuarios')">
         <x-slot:actions>
             <button type="button" wire:click="openCreate" class="btn btn-primary">Nuevo usuario</button>

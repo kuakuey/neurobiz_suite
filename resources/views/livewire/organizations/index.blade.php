@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Empresas" subtitle="Organizaciones y las personas asociadas a ellas.">
         <x-slot:actions>
             <input type="search" wire:model.live.debounce.300ms="q" placeholder="Buscar empresa" class="min-w-[10rem] flex-1 sm:w-64 sm:flex-none">

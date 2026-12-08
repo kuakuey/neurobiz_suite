@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Reportes" subtitle="Resumen para dirección: leads, pipeline y retainers." />
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

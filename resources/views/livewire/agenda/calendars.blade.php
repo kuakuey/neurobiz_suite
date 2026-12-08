@@ -1,4 +1,4 @@
-<div class="space-y-6" @if (request()->boolean('nuevo')) wire:init="$dispatch('open-calendar')" @endif>
+<div class="space-y-6" wire:poll.60s.visible @if (request()->boolean('nuevo')) wire:init="$dispatch('open-calendar')" @endif>
     <livewire:agenda.calendar-modal />
 
     <x-page-header title="Calendarios" subtitle="Administración de calendarios: ver, gestionar y eliminar.">

@@ -1,4 +1,4 @@
-<div>
+<div hidden>
     @if ($open)
         @teleport('body')
             <x-modal :title="$editingId ? 'Editar calendario' : 'Nuevo calendario'" close="cancel" form="save" size="xl">

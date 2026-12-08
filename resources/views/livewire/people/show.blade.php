@@ -1,4 +1,4 @@
-<div class="grid gap-6 lg:grid-cols-3">
+<div class="grid gap-6 lg:grid-cols-3" wire:poll.60s.visible>
     <div class="space-y-4 lg:col-span-2">
         @if ($person->requiresResponse())
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

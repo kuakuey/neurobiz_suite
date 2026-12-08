@@ -89,8 +89,9 @@ class MeetingDetailModal extends Component
             return;
         }
 
-        $this->fillForm($this->findVisible($meeting->id));
+        $this->close();
         session()->flash('status', 'Reunión actualizada.');
+        $this->dispatch('meeting-saved');
     }
 
     public function invite(MeetingService $meetings): void
@@ -113,6 +114,7 @@ class MeetingDetailModal extends Component
         $this->invite_email = '';
         $this->fillForm($this->findVisible($meeting->id));
         session()->flash('status', 'Invitación enviada.');
+        $this->dispatch('meeting-saved');
     }
 
     public function resend(int $guestId, MeetingService $meetings): void
@@ -131,8 +133,9 @@ class MeetingDetailModal extends Component
         abort_unless($meeting && auth()->user()?->canEditMeeting($meeting), 403);
 
         $meetings->cancel($meeting, 'Cancelada por el organizador.');
-        $this->fillForm($this->findVisible($meeting->id));
+        $this->close();
         session()->flash('status', 'Reunión cancelada.');
+        $this->dispatch('meeting-saved');
     }
 
     public function complete(MeetingService $meetings): void
@@ -141,8 +144,9 @@ class MeetingDetailModal extends Component
         abort_unless($meeting && auth()->user()?->canEditMeeting($meeting), 403);
 
         $meetings->complete($meeting);
-        $this->fillForm($this->findVisible($meeting->id));
+        $this->close();
         session()->flash('status', 'Reunión marcada como realizada.');
+        $this->dispatch('meeting-saved');
     }
 
     public function render()

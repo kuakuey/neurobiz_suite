@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Productos" subtitle="Catálogo de offerings disponibles para deals y APIs.">
         <x-slot:actions>
             <input

@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Tareas" subtitle="Tus proyectos y las tareas que te asignaron.">
         <x-slot:actions>
             <button type="button" wire:click="openProjectForm" class="btn btn-primary">Nuevo proyecto</button>

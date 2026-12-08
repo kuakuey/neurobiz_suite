@@ -1,4 +1,4 @@
-<div>
+<div hidden>
     @if ($open && $meeting)
         @teleport('body')
             @php

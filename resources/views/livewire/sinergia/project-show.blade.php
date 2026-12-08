@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <x-page-header :title="$project->name" :subtitle="$project->description" :back="route('sinergia.tasks')" back-label="← Tareas">
         @if ($project->isClosed())
             <p class="mt-1 text-xs font-medium text-rose-600">Proyecto cerrado</p>

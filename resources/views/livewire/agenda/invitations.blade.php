@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     @error('tab') <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ $message }}</div> @enderror
 
     <x-page-header title="Invitaciones" subtitle="Reuniones a las que te invitaron y las que enviaste." />

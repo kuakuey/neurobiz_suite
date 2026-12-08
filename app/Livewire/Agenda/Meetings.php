@@ -32,6 +32,7 @@ class Meetings extends Component
     }
 
     #[On('calendar-saved')]
+    #[On('meeting-saved')]
     public function refreshAfterCalendarChange(): void
     {
         // Re-render calendar filters after create/edit.

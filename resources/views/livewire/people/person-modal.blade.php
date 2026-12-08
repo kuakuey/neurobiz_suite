@@ -1,4 +1,4 @@
-<div>
+<div hidden>
     @if ($open)
         @teleport('body')
             <x-modal title="Nueva persona" subtitle="Registra un contacto en el CRM." close="cancel" form="save" size="xl" body-class="grid content-start gap-4 md:grid-cols-2">

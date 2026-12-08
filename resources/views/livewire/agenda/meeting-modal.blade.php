@@ -1,4 +1,4 @@
-<div>
+<div hidden>
     @if ($open)
         @teleport('body')
             <x-modal title="Nueva reunión" close="cancel" form="save" size="xl" body-class="grid content-start gap-4 md:grid-cols-2">

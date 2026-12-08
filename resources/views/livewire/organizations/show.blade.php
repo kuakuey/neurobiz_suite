@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" wire:poll.60s.visible>
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex justify-between">
             <div>
