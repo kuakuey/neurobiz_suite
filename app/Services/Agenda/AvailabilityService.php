@@ -152,6 +152,7 @@ class AvailabilityService
             ->where('weekday', $day->dayOfWeekIso)
             ->map(fn ($row) => [$row->startsLabel(), $row->endsLabel()])
             ->filter(fn (array $window) => $window[0] < $window[1])
+            ->sortBy(fn (array $window) => $window[0])
             ->values()
             ->all();
     }

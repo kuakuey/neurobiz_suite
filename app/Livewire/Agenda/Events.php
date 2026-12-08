@@ -2,9 +2,7 @@
 
 namespace App\Livewire\Agenda;
 
-use App\Enums\MeetingStatus;
-use App\Models\Calendar;
-use App\Models\Meeting;
+use App\Models\SpecialEvent;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -19,48 +17,28 @@ class Events extends Component
 
     public string $filter = 'upcoming';
 
-    public string $calendarId = 'all';
-
     public function updatedFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatedCalendarId(): void
+    #[On('special-event-saved')]
+    public function refreshAfterSave(): void
     {
-        $this->resetPage();
-    }
-
-    #[On('calendar-saved')]
-    #[On('meeting-saved')]
-    public function refreshAfterCalendarChange(): void
-    {
-        // Re-render calendar filters after create/edit.
+        // The list re-renders with the saved event.
     }
 
     public function render()
     {
-        $calendars = Calendar::query()->orderBy('name')->get();
-
-        $calendarId = $calendars->firstWhere('id', (int) $this->calendarId)?->id;
-        if ($this->calendarId !== 'all' && ! $calendarId) {
-            $this->calendarId = 'all';
-            $calendarId = null;
-        }
-
-        $query = Meeting::query()
-            ->with(['person', 'calendar', 'guests', 'organizer'])
-            ->when($calendarId, fn ($query) => $query->where('calendar_id', $calendarId));
+        $query = SpecialEvent::query()->with('creator');
 
         $query = match ($this->filter) {
-            'past' => $query->where('status', '!=', MeetingStatus::Cancelled->value)->where('ends_at', '<', now())->orderByDesc('starts_at'),
-            'cancelled' => $query->where('status', MeetingStatus::Cancelled)->orderByDesc('starts_at'),
-            default => $query->where('status', MeetingStatus::Scheduled)->where('ends_at', '>=', now())->orderBy('starts_at'),
+            'past' => $query->where('starts_at', '<', now())->orderByDesc('starts_at'),
+            default => $query->where('starts_at', '>=', now())->orderBy('starts_at'),
         };
 
         return view('livewire.agenda.events', [
-            'meetings' => $query->paginate(12),
-            'calendars' => $calendars,
+            'events' => $query->paginate(12),
         ]);
     }
 }

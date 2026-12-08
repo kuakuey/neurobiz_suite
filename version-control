@@ -1,4 +1,4 @@
-1.1.4
+1.7.1
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -15,3 +15,14 @@ Historial
 - 1.1.2 — Al guardar, cancelar o marcar como realizada una reunión, el modal se cierra y ya no se vuelve a abrir.
 - 1.1.3 — Los div vacíos de Livewire (wire:snapshot) ya no dejan huecos en contenedores flex.
 - 1.1.4 — En la agenda, «Nueva reunión» pasa a la sección del día y se quita «Compartir enlace» de la cabecera.
+- 1.2.0 — La agenda exporta el mes en una hoja horizontal, con lo que hay dentro de cada día.
+- 1.3.0 — Al elegir una agenda propia aparece el botón Editar.
+- 1.3.1 — El botón Editar de la agenda queda arriba a la derecha.
+- 1.3.2 — Exportar el calendario abre el PDF en el navegador, sin descargarlo.
+- 1.3.3 — En la agenda, Editar y Exportar quedan juntos arriba a la derecha.
+- 1.3.4 — Se quita la pestaña Invitaciones del menú de Agenda.
+- 1.4.0 — Eventos pasa a ser la lista de eventos especiales del equipo; el tablero sigue con los calendarios.
+- 1.5.0 — La anticipación mínima se indica en horas o días, y un día puede tener dos horarios.
+- 1.6.0 — El formulario de calendario se reordena por secciones, oculta las horas de los días desmarcados y permite copiar un horario a los demás días.
+- 1.7.0 — El formulario de calendario se divide en dos páginas como un libro (datos y reglas a la izquierda; horario semanal y fechas especiales a la derecha) y todos los días empiezan desactivados.
+- 1.7.1 — El modal de calendario ocupa todo el ancho disponible.

@@ -28,7 +28,9 @@ class CalendarModal extends Component
 
     public int $buffer_after_minutes = 10;
 
-    public int $min_notice_minutes = 60;
+    public int $min_notice_amount = 1;
+
+    public string $min_notice_unit = 'hours';
 
     public int $slot_interval_minutes = 30;
 
@@ -80,7 +82,8 @@ class CalendarModal extends Component
         $this->is_active = true;
         $this->buffer_before_minutes = 0;
         $this->buffer_after_minutes = 0;
-        $this->min_notice_minutes = 60;
+        $this->min_notice_amount = 1;
+        $this->min_notice_unit = 'hours';
         $this->slot_interval_minutes = 30;
         $this->maxMeetings = null;
         $this->blankHours();
@@ -100,16 +103,22 @@ class CalendarModal extends Component
         $this->is_active = $calendar->is_active;
         $this->buffer_before_minutes = $calendar->buffer_before_minutes;
         $this->buffer_after_minutes = $calendar->buffer_after_minutes;
-        $this->min_notice_minutes = $calendar->min_notice_minutes;
+        $this->applyNotice((int) $calendar->min_notice_minutes);
         $this->slot_interval_minutes = $calendar->slot_interval_minutes;
         $this->maxMeetings = $calendar->max_meetings_per_day ? (string) $calendar->max_meetings_per_day : null;
         $this->blankHours();
 
-        foreach ($calendar->availabilities as $row) {
-            $this->hours[(string) $row->weekday] = [
+        foreach ($calendar->availabilities->groupBy(fn ($row) => (string) $row->weekday) as $weekday => $rows) {
+            $rows = $rows->sortBy(fn ($row) => $row->startsLabel())->values();
+            $first = $rows->get(0);
+            $second = $rows->get(1);
+            $this->hours[$weekday] = [
                 'enabled' => true,
-                'starts_at' => $row->startsLabel(),
-                'ends_at' => $row->endsLabel(),
+                'starts_at' => $first->startsLabel(),
+                'ends_at' => $first->endsLabel(),
+                'second_enabled' => $second !== null,
+                'second_starts_at' => $second?->startsLabel() ?? '14:00',
+                'second_ends_at' => $second?->endsLabel() ?? '16:00',
             ];
         }
 
@@ -118,10 +127,7 @@ class CalendarModal extends Component
 
     public function save(): void
     {
-        foreach ($this->hours as $key => $hour) {
-            $this->hours[$key]['starts_at'] = substr((string) ($hour['starts_at'] ?? '09:00'), 0, 5);
-            $this->hours[$key]['ends_at'] = substr((string) ($hour['ends_at'] ?? '17:00'), 0, 5);
-        }
+        $this->normalizeHours();
 
         $this->maxMeetings = $this->maxMeetings === '' ? null : $this->maxMeetings;
 
@@ -133,14 +139,32 @@ class CalendarModal extends Component
             'is_active' => ['boolean'],
             'buffer_before_minutes' => ['integer', 'min:0', 'max:240'],
             'buffer_after_minutes' => ['integer', 'min:0', 'max:240'],
-            'min_notice_minutes' => ['integer', 'min:0', 'max:10080'],
+            'min_notice_amount' => ['integer', 'min:0', 'max:'.($this->min_notice_unit === 'days' ? 45 : 720)],
+            'min_notice_unit' => ['required', 'in:hours,days'],
             'slot_interval_minutes' => ['integer', 'in:15,20,30,60'],
             'maxMeetings' => ['nullable', 'integer', 'min:1', 'max:24'],
         ]);
 
         foreach ($this->hours as $hour) {
-            if (($hour['enabled'] ?? false) && $hour['starts_at'] >= $hour['ends_at']) {
+            if (! ($hour['enabled'] ?? false)) {
+                continue;
+            }
+            if ($hour['starts_at'] >= $hour['ends_at']) {
                 $this->addError('hours', 'Cada día activo necesita una hora de fin posterior al inicio.');
+
+                return;
+            }
+            if (! ($hour['second_enabled'] ?? false)) {
+                continue;
+            }
+            if ($hour['second_starts_at'] >= $hour['second_ends_at']) {
+                $this->addError('hours', 'El segundo horario necesita una hora de fin posterior al inicio.');
+
+                return;
+            }
+            $overlaps = $hour['starts_at'] < $hour['second_ends_at'] && $hour['second_starts_at'] < $hour['ends_at'];
+            if ($overlaps) {
+                $this->addError('hours', 'Los dos horarios del mismo día no pueden cruzarse.');
 
                 return;
             }
@@ -155,7 +179,7 @@ class CalendarModal extends Component
             'is_active' => $data['is_active'],
             'buffer_before_minutes' => $data['buffer_before_minutes'],
             'buffer_after_minutes' => $data['buffer_after_minutes'],
-            'min_notice_minutes' => $data['min_notice_minutes'],
+            'min_notice_minutes' => $this->noticeMinutes(),
             'slot_interval_minutes' => $data['slot_interval_minutes'],
             'max_meetings_per_day' => $data['maxMeetings'] ?: null,
         ])->save();
@@ -170,6 +194,13 @@ class CalendarModal extends Component
                 'starts_at' => $hour['starts_at'],
                 'ends_at' => $hour['ends_at'],
             ]);
+            if ($hour['second_enabled'] ?? false) {
+                $calendar->availabilities()->create([
+                    'weekday' => (int) $weekday,
+                    'starts_at' => $hour['second_starts_at'],
+                    'ends_at' => $hour['second_ends_at'],
+                ]);
+            }
         }
 
         $this->editingId = $calendar->id;
@@ -208,6 +239,46 @@ class CalendarModal extends Component
         $this->editingId = null;
         session()->flash('status', 'Calendario eliminado.');
         $this->dispatch('calendar-saved');
+    }
+
+    public function copyDayToOthers(string $weekday): void
+    {
+        if (! isset($this->hours[$weekday])) {
+            return;
+        }
+
+        $source = $this->hours[$weekday];
+        foreach ($this->hours as $key => $hour) {
+            if ((string) $key === $weekday || ! ($hour['enabled'] ?? false)) {
+                continue;
+            }
+
+            $this->hours[$key] = array_merge($hour, [
+                'starts_at' => $source['starts_at'],
+                'ends_at' => $source['ends_at'],
+                'second_enabled' => $source['second_enabled'] ?? false,
+                'second_starts_at' => $source['second_starts_at'] ?? '14:00',
+                'second_ends_at' => $source['second_ends_at'] ?? '16:00',
+            ]);
+        }
+    }
+
+    public function addSecondRange(string $weekday): void
+    {
+        if (! isset($this->hours[$weekday])) {
+            return;
+        }
+
+        $this->hours[$weekday]['second_enabled'] = true;
+    }
+
+    public function removeSecondRange(string $weekday): void
+    {
+        if (! isset($this->hours[$weekday])) {
+            return;
+        }
+
+        $this->hours[$weekday]['second_enabled'] = false;
     }
 
     public function addOverride(): void
@@ -278,13 +349,45 @@ class CalendarModal extends Component
     {
         $this->hours = [];
         foreach (array_keys(AgendaLabels::weekdays()) as $weekday) {
-            $enabled = $weekday <= 5;
             $this->hours[(string) $weekday] = [
-                'enabled' => $enabled,
+                'enabled' => false,
                 'starts_at' => '09:00',
                 'ends_at' => '17:00',
+                'second_enabled' => false,
+                'second_starts_at' => '14:00',
+                'second_ends_at' => '16:00',
             ];
         }
+    }
+
+    private function normalizeHours(): void
+    {
+        foreach ($this->hours as $key => $hour) {
+            $this->hours[$key]['starts_at'] = substr((string) ($hour['starts_at'] ?? '09:00'), 0, 5);
+            $this->hours[$key]['ends_at'] = substr((string) ($hour['ends_at'] ?? '17:00'), 0, 5);
+            $this->hours[$key]['second_starts_at'] = substr((string) ($hour['second_starts_at'] ?? '14:00'), 0, 5);
+            $this->hours[$key]['second_ends_at'] = substr((string) ($hour['second_ends_at'] ?? '16:00'), 0, 5);
+        }
+    }
+
+    private function applyNotice(int $minutes): void
+    {
+        if ($minutes > 0 && $minutes % 1440 === 0) {
+            $this->min_notice_unit = 'days';
+            $this->min_notice_amount = intdiv($minutes, 1440);
+
+            return;
+        }
+
+        $this->min_notice_unit = 'hours';
+        $this->min_notice_amount = (int) ceil($minutes / 60);
+    }
+
+    private function noticeMinutes(): int
+    {
+        $amount = max(0, $this->min_notice_amount);
+
+        return $this->min_notice_unit === 'days' ? $amount * 1440 : $amount * 60;
     }
 
     private function editable(int $id): Calendar

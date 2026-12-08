@@ -78,22 +78,10 @@ class Navigation
                         'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M4.5 9h15M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path stroke-linecap="round" d="M8 13h3M8 17h8"/>',
                     ],
                     [
-                        'label' => 'Reuniones',
-                        'route' => 'agenda.meetings',
-                        'active' => $r('agenda.meetings*'),
-                        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3.5l4 3v-9l-4 3Z"/>',
-                    ],
-                    [
                         'label' => 'Enlaces',
                         'route' => 'agenda.links',
                         'active' => $r('agenda.links'),
                         'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 0 0 7.07 0l1.41-1.41a5 5 0 0 0-7.07-7.07L10 5.93M14 11a5 5 0 0 0-7.07 0L5.52 12.4a5 5 0 0 0 7.07 7.07L14 18.07"/>',
-                    ],
-                    [
-                        'label' => 'Invitaciones',
-                        'route' => 'agenda.invitations',
-                        'active' => $r('agenda.invitations'),
-                        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6.5h16v11H4v-11Zm0 0 8 6 8-6"/>',
                     ],
                 ],
             ],

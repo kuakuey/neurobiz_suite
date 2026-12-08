@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Agenda\ExportMonthController;
 use App\Http\Controllers\Webhooks\ChatwootWebhookController;
 use App\Http\Controllers\Webhooks\DiagnosticWebhookController;
 use App\Livewire\Activities\Index as ActivitiesIndex;
@@ -66,6 +67,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
 
     Route::get('/agenda', AgendaBoard::class)->name('agenda.board');
+    Route::get('/agenda/exportar', ExportMonthController::class)->name('agenda.export');
     Route::get('/agenda/eventos', AgendaEvents::class)->name('agenda.events');
     Route::get('/agenda/reuniones', AgendaMeetings::class)->name('agenda.meetings');
     Route::get('/agenda/reuniones/{meeting}', AgendaMeetingShow::class)->name('agenda.meetings.show');

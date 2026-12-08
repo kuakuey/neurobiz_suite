@@ -121,6 +121,28 @@ class AvailabilityServiceTest extends TestCase
         return array_column($slots, 'label');
     }
 
+    public function test_a_split_day_offers_morning_and_afternoon_slots_and_skips_the_gap(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', 'America/Guayaquil'));
+        $user = User::factory()->create();
+        $calendar = $this->calendar($user);
+        $calendar->availabilities()->where('weekday', 1)->update([
+            'starts_at' => '09:00',
+            'ends_at' => '12:00',
+        ]);
+        $calendar->availabilities()->create([
+            'weekday' => 1,
+            'starts_at' => '14:00',
+            'ends_at' => '16:00',
+        ]);
+        $link = $this->link($calendar);
+
+        $this->assertSame(
+            ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30'],
+            $this->labels($link),
+        );
+    }
+
     private function calendar(User $user, array $overrides = []): Calendar
     {
         $calendar = Calendar::query()->create(array_merge([

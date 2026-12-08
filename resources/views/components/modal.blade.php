@@ -2,7 +2,7 @@
     'title',
     // Método de Livewire que cierra el modal (backdrop, X y Escape).
     'close' => 'cancel',
-    // sm | md | lg | xl | 2xl
+    // sm | md | lg | xl | 2xl | 3xl
     'size' => 'lg',
     // Si se indica, el contenido va dentro de <form wire:submit="...">.
     'form' => null,

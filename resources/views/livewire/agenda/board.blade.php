@@ -3,12 +3,20 @@
     <livewire:agenda.meeting-detail-modal />
     <livewire:agenda.calendar-modal />
 
+    @php
+        $selectedCalendar = $calendars->first(fn ($calendar) => (string) $calendar->id === (string) $calendarId);
+        $canEditSelected = $selectedCalendar && auth()->user()?->canEditCalendar($selectedCalendar);
+    @endphp
     <x-page-header title="Agenda" :subtitle="'Puedes ver todos los calendarios; solo editas los que creaste. Horarios en '.$timezone.'.'">
-        @unless ($canCreate)
-            <x-slot:actions>
+        <x-slot:actions>
+            @if ($canEditSelected)
+                <button type="button" wire:click="$dispatch('open-calendar', { id: {{ $selectedCalendar->id }} })" class="btn btn-secondary">Editar</button>
+            @endif
+            <a href="{{ route('agenda.export', ['month' => $month, 'calendar' => $calendarId]) }}" target="_blank" class="btn btn-secondary">Exportar</a>
+            @unless ($canCreate)
                 <button type="button" wire:click="$dispatch('open-calendar')" class="btn btn-primary">Nuevo calendario</button>
-            </x-slot:actions>
-        @endunless
+            @endunless
+        </x-slot:actions>
     </x-page-header>
 
     @if (! $hasCalendars)
@@ -36,9 +44,9 @@
 
     <div class="app-calendar-shell flex min-h-0 flex-1 gap-4">
         <section class="app-calendar-month flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div class="mb-3 flex shrink-0 items-center justify-between">
+            <div class="mb-3 flex shrink-0 items-center justify-between gap-2">
                 <button type="button" wire:click="previousMonth" class="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label="Mes anterior">‹</button>
-                <h3 class="font-semibold capitalize text-navy">{{ $monthLabel }}</h3>
+                <h3 class="truncate font-semibold capitalize text-navy">{{ $monthLabel }}</h3>
                 <button type="button" wire:click="nextMonth" class="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label="Mes siguiente">›</button>
             </div>
             <div class="grid shrink-0 grid-cols-7 gap-1 text-center text-xs text-slate-500">
@@ -72,10 +80,22 @@
                 @endif
             </div>
             <ul class="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
+                @foreach ($selectedSpecialEvents as $event)
+                    <li class="rounded-2xl border border-amber-200 bg-amber-50 p-3">
+                        <div class="flex items-center gap-2">
+                            <span class="h-2 w-2 shrink-0 rounded-full" style="background: {{ \App\Models\SpecialEvent::SWATCH }}"></span>
+                            <span class="text-xs font-medium uppercase tracking-wide text-amber-800">Evento especial</span>
+                        </div>
+                        <p class="mt-1 font-semibold text-navy">{{ $event->title }}</p>
+                        <p class="mt-0.5 text-xs text-slate-600">{{ $event->localStart($timezone)->format('H:i') }}@if ($event->location) · {{ $event->location }}@endif</p>
+                    </li>
+                @endforeach
                 @forelse ($selectedMeetings as $meeting)
                     @include('livewire.agenda.partials.meeting-card', ['meeting' => $meeting, 'compact' => true])
                 @empty
-                    <li class="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Sin reuniones este día.</li>
+                    @if (count($selectedSpecialEvents) === 0)
+                        <li class="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Sin reuniones este día.</li>
+                    @endif
                 @endforelse
             </ul>
         </aside>

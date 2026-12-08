@@ -6,6 +6,7 @@ use App\Enums\MeetingStatus;
 use App\Livewire\Sinergia\Concerns\LoadsHeyConversations;
 use App\Models\Calendar;
 use App\Models\Meeting;
+use App\Models\SpecialEvent;
 use App\Models\Sinergia\Task;
 use App\Support\AgendaLabels;
 use Carbon\Carbon;
@@ -121,12 +122,25 @@ class Dashboard extends Component
             $meetingsByDay[$key][] = $meeting;
         }
 
+        $specialsByDay = [];
+        $specials = SpecialEvent::query()
+            ->whereBetween('starts_at', [
+                $gridStart->copy()->startOfDay()->utc(),
+                $gridEnd->copy()->endOfDay()->utc(),
+            ])
+            ->orderBy('starts_at')
+            ->get();
+        foreach ($specials as $event) {
+            $specialsByDay[$event->localStart($timezone)->toDateString()][] = $event;
+        }
+
         $days = [];
         for ($i = 0; $i < 42; $i++) {
             $day = $gridStart->copy()->addDays($i);
             $key = $day->toDateString();
             $dayTasks = collect($tasksByDay[$key] ?? []);
             $dayMeetings = collect($meetingsByDay[$key] ?? []);
+            $daySpecials = collect($specialsByDay[$key] ?? []);
             $days[] = [
                 'date' => $key,
                 'label' => $day->day,
@@ -134,7 +148,8 @@ class Dashboard extends Component
                 'isToday' => $key === now($timezone)->toDateString(),
                 'taskCount' => $dayTasks->count(),
                 'meetingCount' => $dayMeetings->count(),
-                'count' => $dayTasks->count() + $dayMeetings->count(),
+                'specialCount' => $daySpecials->count(),
+                'count' => $dayTasks->count() + $dayMeetings->count() + $daySpecials->count(),
             ];
         }
 
@@ -167,14 +182,16 @@ class Dashboard extends Component
             'notifications' => $notifications,
             'notificationsCount' => $notificationsCount,
             'tasksTodayCount' => count($tasksByDay[$todayKey] ?? []),
-            'eventsTodayCount' => count($meetingsByDay[$todayKey] ?? []),
+            'eventsTodayCount' => count($meetingsByDay[$todayKey] ?? []) + count($specialsByDay[$todayKey] ?? []),
             'days' => $days,
             'weekdayLabels' => array_values(AgendaLabels::shortWeekdays()),
             'monthLabel' => ucfirst(AgendaLabels::monthName((int) $cursor->month)).' '.$cursor->year,
             'selectedTasks' => $selectedTasks,
             'selectedMeetings' => $selectedMeetings,
+            'selectedSpecialEvents' => collect($specialsByDay[$this->selectedDate] ?? []),
             'selectedLabel' => Carbon::parse($this->selectedDate)->locale('es')->isoFormat('dddd D [de] MMMM'),
             'todayLabel' => now($timezone)->locale('es')->isoFormat('dddd D [de] MMMM'),
+            'timezone' => $timezone,
             'previewTask' => $previewTask,
             'previewMeeting' => $previewMeeting,
         ]);

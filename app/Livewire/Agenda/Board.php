@@ -7,6 +7,7 @@ use App\Enums\MeetingStatus;
 use App\Models\Calendar;
 use App\Models\Meeting;
 use App\Models\MeetingGuest;
+use App\Models\SpecialEvent;
 use App\Services\Agenda\AgendaProvisioner;
 use App\Support\AgendaLabels;
 use Carbon\Carbon;
@@ -54,6 +55,7 @@ class Board extends Component
 
     #[On('calendar-saved')]
     #[On('meeting-saved')]
+    #[On('special-event-saved')]
     public function refreshAfterCalendarChange(): void
     {
         // Re-render board filters after creating/editing a calendar.
@@ -88,21 +90,34 @@ class Board extends Component
             $byDay[$meeting->starts_at->copy()->timezone($timezone)->toDateString()][] = $meeting;
         }
 
+        $specials = SpecialEvent::query()
+            ->where('starts_at', '<', $gridEnd->copy()->utc())
+            ->where('starts_at', '>=', $gridStart->copy()->utc())
+            ->orderBy('starts_at')
+            ->get();
+        $specialsByDay = [];
+        foreach ($specials as $event) {
+            $specialsByDay[$event->localStart($timezone)->toDateString()][] = $event;
+        }
+
         $days = [];
         for ($i = 0; $i < 42; $i++) {
             $day = $gridStart->copy()->addDays($i);
             $key = $day->toDateString();
             $events = collect($byDay[$key] ?? []);
+            $dots = $events
+                ->map(fn (Meeting $meeting) => $meeting->calendar?->swatch() ?? '#0f766e')
+                ->unique()
+                ->values();
+            if (! empty($specialsByDay[$key])) {
+                $dots->push(SpecialEvent::SWATCH);
+            }
             $days[] = [
                 'date' => $key,
                 'label' => $day->day,
                 'inMonth' => $day->month === $cursor->month,
                 'isToday' => $key === now($timezone)->toDateString(),
-                'dots' => $events
-                    ->map(fn (Meeting $meeting) => $meeting->calendar?->swatch() ?? '#0f766e')
-                    ->unique()
-                    ->values()
-                    ->all(),
+                'dots' => $dots->all(),
             ];
         }
 
@@ -111,6 +126,7 @@ class Board extends Component
             'weekdayLabels' => array_values(AgendaLabels::shortWeekdays()),
             'monthLabel' => ucfirst(AgendaLabels::monthName((int) $cursor->month)).' '.$cursor->year,
             'selectedMeetings' => $byDay[$this->selectedDate] ?? [],
+            'selectedSpecialEvents' => $specialsByDay[$this->selectedDate] ?? [],
             'selectedLabel' => Carbon::parse($this->selectedDate, $timezone)->locale('es')->isoFormat('dddd D [de] MMMM'),
             'calendars' => $calendars,
             'hasCalendars' => $calendars->isNotEmpty(),

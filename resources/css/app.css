@@ -507,6 +507,12 @@ body.nav-hidden {
     }
 }
 
+/* Fuera de @layer: dentro de @layer Tailwind descarta .modal-panel--*
+   porque el tamaño se arma en la vista como modal-panel--{{ $size }}. */
+.modal-panel--3xl {
+    --modal-w: 100%;
+}
+
 @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }

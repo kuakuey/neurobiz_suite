@@ -6,6 +6,7 @@ use App\Enums\GuestStatus;
 use App\Enums\MeetingStatus;
 use App\Exceptions\SlotUnavailableException;
 use App\Livewire\Agenda\Board;
+use App\Livewire\Agenda\CalendarModal;
 use App\Livewire\Agenda\Book;
 use App\Livewire\Agenda\Meetings;
 use App\Livewire\Agenda\RespondInvitation;
@@ -201,6 +202,128 @@ class AgendaTest extends TestCase
             ->assertSee('Revisión comercial');
     }
 
+    public function test_month_export_is_a_landscape_sheet_of_that_month(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', 'America/Guayaquil'));
+        $user = User::factory()->create();
+        $work = $this->calendarFor($user, 'Laboral', '#0f766e');
+        $clients = $this->calendarFor($user, 'Clientes', '#be123c');
+
+        $this->meetingOn($work, 'Reunión laboral');
+        $this->meetingOn($clients, 'Reunión cliente', '10:00', '10:30');
+        Meeting::query()->create([
+            'user_id' => $user->id,
+            'calendar_id' => $work->id,
+            'title' => 'Reunión cancelada',
+            'kind' => 'individual',
+            'source' => 'manual',
+            'status' => MeetingStatus::Cancelled,
+            'timezone' => $work->timezone,
+            'starts_at' => Carbon::parse('2026-11-23 11:00', 'America/Guayaquil'),
+            'ends_at' => Carbon::parse('2026-11-23 11:30', 'America/Guayaquil'),
+        ]);
+
+        $this->get(route('agenda.export', ['month' => '2026-11']))->assertRedirect(route('login'));
+
+        $response = $this->actingAs($user)->get(route('agenda.export', ['month' => '2026-11']));
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
+        $disposition = (string) $response->headers->get('content-disposition');
+        $this->assertStringStartsWith('inline;', $disposition);
+        $this->assertStringNotContainsString('attachment', $disposition);
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('841.890 595.280', $response->getContent());
+
+        $sheet = app(\App\Http\Controllers\Agenda\ExportMonthController::class)
+            ->sheet(request()->duplicate(['month' => '2026-11']), '2026-11');
+        $html = view('agenda.month-export', $sheet)->render();
+        $this->assertStringContainsString('Noviembre 2026', $html);
+        $this->assertStringContainsString('Todos los calendarios', $html);
+        $this->assertStringContainsString('Reunión laboral', $html);
+        $this->assertStringContainsString('09:00', $html);
+        $this->assertStringContainsString('Reunión cliente', $html);
+        $this->assertStringContainsString('10:00', $html);
+        $this->assertStringNotContainsString('Reunión cancelada', $html);
+
+        $filtered = app(\App\Http\Controllers\Agenda\ExportMonthController::class)
+            ->sheet(request()->duplicate(['month' => '2026-11', 'calendar' => $work->id]), '2026-11');
+        $filteredHtml = view('agenda.month-export', $filtered)->render();
+        $this->assertStringContainsString('Laboral', $filteredHtml);
+        $this->assertStringContainsString('Reunión laboral', $filteredHtml);
+        $this->assertStringNotContainsString('Reunión cliente', $filteredHtml);
+
+        $this->get(route('agenda.export', ['month' => 'no-es-un-mes']))->assertNotFound();
+    }
+
+    public function test_calendar_form_saves_notice_in_days_and_a_split_day(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Livewire::test(CalendarModal::class)
+            ->call('createNew')
+            ->set('name', 'Consultas')
+            ->set('min_notice_amount', 2)
+            ->set('min_notice_unit', 'days')
+            ->set('hours.1.enabled', true)
+            ->set('hours.1.starts_at', '09:00')
+            ->set('hours.1.ends_at', '12:00')
+            ->call('addSecondRange', '1')
+            ->set('hours.1.second_starts_at', '14:00')
+            ->set('hours.1.second_ends_at', '16:00')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $calendar = Calendar::query()->where('name', 'Consultas')->first();
+        $this->assertNotNull($calendar);
+        $this->assertSame(2 * 1440, $calendar->min_notice_minutes);
+        $this->assertSame(
+            ['09:00', '14:00'],
+            $calendar->availabilities()->where('weekday', 1)->orderBy('starts_at')->pluck('starts_at')->map(fn ($time) => substr((string) $time, 0, 5))->all(),
+        );
+
+        Livewire::test(CalendarModal::class)
+            ->call('edit', $calendar->id)
+            ->assertSet('min_notice_unit', 'days')
+            ->assertSet('min_notice_amount', 2)
+            ->assertSet('hours.1.second_enabled', true)
+            ->assertSet('hours.1.second_starts_at', '14:00');
+    }
+
+    public function test_calendar_form_hides_times_of_unchecked_days_and_copies_a_day(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $component = Livewire::test(CalendarModal::class)
+            ->call('createNew')
+            ->assertSee('Horario semanal')
+            // Todos los días vienen desmarcados: sin campos de hora.
+            ->assertSee('No disponible')
+            ->assertDontSeeHtml('wire:model="hours.1.starts_at"')
+            ->assertDontSeeHtml('wire:model="hours.6.starts_at"')
+            ->set('hours.6.enabled', true)
+            ->assertSeeHtml('wire:model="hours.6.starts_at"')
+            ->set('hours.6.enabled', false)
+            ->assertDontSeeHtml('wire:model="hours.6.starts_at"')
+            ->set('hours.1.enabled', true)
+            ->set('hours.3.enabled', true);
+
+        $component
+            ->set('hours.1.starts_at', '08:00')
+            ->set('hours.1.ends_at', '12:00')
+            ->call('addSecondRange', '1')
+            ->set('hours.1.second_starts_at', '14:00')
+            ->set('hours.1.second_ends_at', '18:00')
+            ->call('copyDayToOthers', '1')
+            ->assertSet('hours.3.starts_at', '08:00')
+            ->assertSet('hours.3.second_enabled', true)
+            ->assertSet('hours.3.second_ends_at', '18:00')
+            // Un día desmarcado no se toca al copiar.
+            ->assertSet('hours.6.starts_at', '09:00')
+            ->assertSet('hours.6.second_enabled', false);
+    }
+
     public function test_board_shows_calendars_by_color_and_filters_one(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', 'America/Guayaquil'));
@@ -220,7 +343,9 @@ class AgendaTest extends TestCase
             ->assertSee('Reunión cliente')
             ->assertSee('#0f766e')
             ->assertSee('#be123c')
+            ->assertDontSee('Editar')
             ->set('calendarId', (string) $clients->id)
+            ->assertSee('Editar')
             ->assertSee('Reunión cliente')
             ->assertDontSee('Reunión laboral');
 
@@ -228,6 +353,12 @@ class AgendaTest extends TestCase
             ->set('calendarId', (string) $work->id)
             ->assertSee('Reunión laboral')
             ->assertDontSee('Reunión cliente');
+
+        $other = User::factory()->create();
+        $this->actingAs($other);
+        Livewire::test(Board::class)
+            ->set('calendarId', (string) $work->id)
+            ->assertDontSee('Editar');
     }
 
     private function calendarFor(User $user, string $name, string $color): Calendar

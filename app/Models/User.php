@@ -67,6 +67,11 @@ class User extends Authenticatable
         return $this->hasMany(Meeting::class);
     }
 
+    public function specialEvents(): HasMany
+    {
+        return $this->hasMany(SpecialEvent::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;

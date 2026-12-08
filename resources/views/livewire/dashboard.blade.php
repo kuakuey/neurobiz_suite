@@ -67,7 +67,10 @@
                                     <span class="h-1.5 w-1.5 rounded-full {{ $selectedDate === $day['date'] ? 'bg-white' : 'bg-teal-600' }}" title="Tareas"></span>
                                 @endif
                                 @if ($day['meetingCount'] > 0)
-                                    <span class="h-1.5 w-1.5 rounded-full {{ $selectedDate === $day['date'] ? 'bg-white/80' : 'bg-violet-500' }}" title="Eventos"></span>
+                                    <span class="h-1.5 w-1.5 rounded-full {{ $selectedDate === $day['date'] ? 'bg-white/80' : 'bg-violet-500' }}" title="Reuniones"></span>
+                                @endif
+                                @if (($day['specialCount'] ?? 0) > 0)
+                                    <span class="h-1.5 w-1.5 rounded-full {{ $selectedDate === $day['date'] ? 'bg-amber-200' : 'bg-amber-500' }}" title="Eventos especiales"></span>
                                 @endif
                             </span>
                         @endif
@@ -107,9 +110,26 @@
                     </ul>
                 </div>
 
+                @if ($selectedSpecialEvents->isNotEmpty())
+                    <div>
+                        <div class="mb-2 flex items-center justify-between gap-2">
+                            <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Eventos especiales</h4>
+                            <a href="{{ route('agenda.events') }}" wire:navigate class="text-[11px] text-teal-700">Eventos</a>
+                        </div>
+                        <ul class="space-y-2">
+                            @foreach ($selectedSpecialEvents as $event)
+                                <li class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                                    <span class="block font-medium text-slate-800">{{ $event->title }}</span>
+                                    <span class="mt-0.5 block text-xs text-slate-500">{{ $event->localStart($timezone)->format('H:i') }}@if ($event->location) · {{ $event->location }}@endif</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <div>
                     <div class="mb-2 flex items-center justify-between gap-2">
-                        <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Eventos</h4>
+                        <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Reuniones</h4>
                         <a href="{{ route('agenda.board') }}" wire:navigate class="text-[11px] text-teal-700">Agenda</a>
                     </div>
                     <ul class="space-y-2">
@@ -130,7 +150,7 @@
                                 </button>
                             </li>
                         @empty
-                            <li class="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Sin eventos este día.</li>
+                            <li class="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500">Sin reuniones este día.</li>
                         @endforelse
                     </ul>
                 </div>
