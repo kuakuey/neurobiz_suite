@@ -4,6 +4,7 @@ namespace App\Services\Whatsapp;
 
 use App\Models\Person;
 use App\Models\User;
+use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use App\Services\PersonMatcher;
@@ -15,68 +16,38 @@ use RuntimeException;
 
 class WhatsappInboxService
 {
-    public function __construct(
-        private WhatsappCloudClient $client,
-        private PersonMatcher $people,
-    ) {}
+    public function __construct(private PersonMatcher $people) {}
 
     /**
-     * @param  array<string, mixed>  $payload
+     * Procesa un cambio del webhook ya validado para esa línea.
+     *
+     * @param  array<string, mixed>  $change
      */
-    public function ingest(array $payload): void
+    public function ingestChange(WhatsappAccount $account, array $change): void
     {
-        if (! $this->client->configured()) {
-            return;
-        }
+        $value = is_array($change['value'] ?? null) ? $change['value'] : [];
+        $field = (string) ($change['field'] ?? '');
+        $names = $this->contactNames(is_array($value['contacts'] ?? null) ? $value['contacts'] : []);
 
-        foreach ($payload['entry'] ?? [] as $entry) {
-            if (! is_array($entry)) {
-                continue;
+        if ($field === 'messages') {
+            foreach ($this->listOf($value['messages'] ?? null) as $message) {
+                $this->storeIncoming($account, $message, $names);
             }
 
-            foreach ($entry['changes'] ?? [] as $change) {
-                if (! is_array($change)) {
-                    continue;
-                }
+            foreach ($this->listOf($value['statuses'] ?? null) as $status) {
+                $this->storeStatus($status);
+            }
+        }
 
-                $value = is_array($change['value'] ?? null) ? $change['value'] : [];
-                $phoneNumberId = (string) ($value['metadata']['phone_number_id'] ?? '');
-                if ($phoneNumberId !== '' && $phoneNumberId !== $this->client->phoneNumberId()) {
-                    continue;
-                }
+        if ($field === 'smb_message_echoes') {
+            foreach ($this->listOf($value['message_echoes'] ?? null) as $message) {
+                $this->storePhoneEcho($account, $message, $names);
+            }
+        }
 
-                $field = (string) ($change['field'] ?? '');
-                $names = $this->contactNames($value['contacts'] ?? []);
-
-                if ($field === 'messages') {
-                    foreach ($value['messages'] ?? [] as $message) {
-                        if (is_array($message)) {
-                            $this->storeIncoming($message, $names);
-                        }
-                    }
-
-                    foreach ($value['statuses'] ?? [] as $status) {
-                        if (is_array($status)) {
-                            $this->storeStatus($status);
-                        }
-                    }
-                }
-
-                if ($field === 'smb_message_echoes') {
-                    foreach ($value['message_echoes'] ?? [] as $message) {
-                        if (is_array($message)) {
-                            $this->storePhoneEcho($message, $names);
-                        }
-                    }
-                }
-
-                if ($field === 'history') {
-                    foreach ($value['history'] ?? [] as $chunk) {
-                        if (is_array($chunk)) {
-                            $this->storeHistoryChunk($chunk);
-                        }
-                    }
-                }
+        if ($field === 'history') {
+            foreach ($this->listOf($value['history'] ?? null) as $chunk) {
+                $this->storeHistoryChunk($account, $chunk);
             }
         }
     }
@@ -88,11 +59,16 @@ class WhatsappInboxService
             throw new RuntimeException('Escribe un mensaje.');
         }
 
+        $account = $conversation->account;
+        if (! $account || ! $account->configured()) {
+            throw new RuntimeException('La línea de este chat no está activa. Revísala en Configuración → WhatsApp.');
+        }
+
         if (! $conversation->withinServiceWindow()) {
             throw new RuntimeException('La ventana de 24 horas está cerrada. WhatsApp solo acepta plantillas aprobadas.');
         }
 
-        $response = $this->client->sendText($conversation->wa_id, $body);
+        $response = $account->client()->sendText($conversation->wa_id, $body);
         $waMessageId = $response['messages'][0]['id'] ?? null;
 
         $message = $conversation->messages()->create([
@@ -119,9 +95,10 @@ class WhatsappInboxService
             'name' => $conversation->name ?: ($conversation->phone_e164 ?: 'Contacto WhatsApp'),
             'phone' => $conversation->phone_e164 ?: $conversation->wa_id,
             'source' => 'whatsapp',
-            'profile' => [
+            'profile' => array_filter([
                 'channel' => 'WhatsApp',
-            ],
+                'inbox_name' => $conversation->account?->name,
+            ]),
         ], $owner->id);
 
         $conversation->person_id = $person->id;
@@ -132,9 +109,9 @@ class WhatsappInboxService
 
     /**
      * @param  array<string, mixed>  $message
-     * @param  array<string, mixed>  $names
+     * @param  array<string, ?string>  $names
      */
-    private function storeIncoming(array $message, array $names): void
+    private function storeIncoming(WhatsappAccount $account, array $message, array $names): void
     {
         $waMessageId = isset($message['id']) ? (string) $message['id'] : '';
         if ($waMessageId !== '' && WhatsappMessage::query()->where('wa_message_id', $waMessageId)->exists()) {
@@ -146,7 +123,7 @@ class WhatsappInboxService
             return;
         }
 
-        $conversation = $this->conversationFor($waId, isset($names[$waId]) ? (string) $names[$waId] : null);
+        $conversation = $this->conversationFor($account, $waId, $names[$waId] ?? null);
         $at = $this->timestampOf($message);
         $body = $this->bodyFrom($message);
         if (! $this->insertMessage($conversation, $waMessageId, 'inbound', $message, $body, 'received', $at)) {
@@ -162,14 +139,14 @@ class WhatsappInboxService
      * @param  array<string, mixed>  $message
      * @param  array<string, ?string>  $names
      */
-    private function storePhoneEcho(array $message, array $names): void
+    private function storePhoneEcho(WhatsappAccount $account, array $message, array $names): void
     {
         $waId = (string) ($message['to'] ?? '');
         if ($waId === '') {
             return;
         }
 
-        $conversation = $this->conversationFor($waId, $names[$waId] ?? null);
+        $conversation = $this->conversationFor($account, $waId, $names[$waId] ?? null);
         $at = $this->timestampOf($message);
         $body = $this->bodyFrom($message);
         if (! $this->insertMessage($conversation, (string) ($message['id'] ?? ''), 'outbound', $message, $body, 'sent', $at)) {
@@ -182,28 +159,20 @@ class WhatsappInboxService
     /**
      * @param  array<string, mixed>  $chunk
      */
-    private function storeHistoryChunk(array $chunk): void
+    private function storeHistoryChunk(WhatsappAccount $account, array $chunk): void
     {
         if (isset($chunk['errors'])) {
             return;
         }
 
-        foreach ($chunk['threads'] ?? [] as $thread) {
-            if (! is_array($thread)) {
-                continue;
-            }
-
+        foreach ($this->listOf($chunk['threads'] ?? null) as $thread) {
             $waId = (string) ($thread['id'] ?? $thread['context']['wa_id'] ?? '');
             if ($waId === '') {
                 continue;
             }
 
-            $conversation = $this->conversationFor($waId, null);
-            foreach ($thread['messages'] ?? [] as $message) {
-                if (! is_array($message)) {
-                    continue;
-                }
-
+            $conversation = $this->conversationFor($account, $waId, null);
+            foreach ($this->listOf($thread['messages'] ?? null) as $message) {
                 $from = (string) ($message['from'] ?? '');
                 $inbound = isset($message['from_user_id']) || ($from !== '' && $this->sameNumber($from, $waId));
                 $at = $this->timestampOf($message);
@@ -216,6 +185,37 @@ class WhatsappInboxService
                 $this->touchConversation($conversation, $at, $body, inbound: $inbound, unread: false);
             }
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     */
+    private function storeStatus(array $status): void
+    {
+        $waMessageId = (string) ($status['id'] ?? '');
+        $next = (string) ($status['status'] ?? '');
+        if ($waMessageId === '' || $next === '') {
+            return;
+        }
+
+        $message = WhatsappMessage::query()->where('wa_message_id', $waMessageId)->first();
+        if (! $message) {
+            return;
+        }
+
+        $rank = ['sent' => 1, 'delivered' => 2, 'read' => 3, 'failed' => 4];
+        $current = $rank[$message->status] ?? 0;
+        $incoming = $rank[$next] ?? 0;
+        if ($incoming < $current && $next !== 'failed') {
+            return;
+        }
+
+        $message->status = $next;
+        $error = $status['errors'][0]['title'] ?? $status['errors'][0]['message'] ?? null;
+        if (is_string($error) && $error !== '') {
+            $message->error = $error;
+        }
+        $message->save();
     }
 
     /**
@@ -288,11 +288,11 @@ class WhatsappInboxService
         return $names;
     }
 
-    private function conversationFor(string $waId, ?string $name): WhatsappConversation
+    private function conversationFor(WhatsappAccount $account, string $waId, ?string $name): WhatsappConversation
     {
         $phone = PhoneNormalizer::toE164($waId);
         $conversation = WhatsappConversation::query()->firstOrCreate(
-            ['wa_id' => $waId],
+            ['whatsapp_account_id' => $account->id, 'wa_id' => $waId],
             [
                 'phone_e164' => $phone,
                 'name' => $this->text($name),
@@ -357,34 +357,15 @@ class WhatsappInboxService
     }
 
     /**
-     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
      */
-    private function storeStatus(array $status): void
+    private function listOf(mixed $items): array
     {
-        $waMessageId = (string) ($status['id'] ?? '');
-        $next = (string) ($status['status'] ?? '');
-        if ($waMessageId === '' || $next === '') {
-            return;
+        if (! is_array($items)) {
+            return [];
         }
 
-        $message = WhatsappMessage::query()->where('wa_message_id', $waMessageId)->first();
-        if (! $message) {
-            return;
-        }
-
-        $rank = ['sent' => 1, 'delivered' => 2, 'read' => 3, 'failed' => 4];
-        $current = $rank[$message->status] ?? 0;
-        $incoming = $rank[$next] ?? 0;
-        if ($incoming < $current && $next !== 'failed') {
-            return;
-        }
-
-        $message->status = $next;
-        $error = $status['errors'][0]['title'] ?? $status['errors'][0]['message'] ?? null;
-        if (is_string($error) && $error !== '') {
-            $message->error = $error;
-        }
-        $message->save();
+        return array_values(array_filter($items, 'is_array'));
     }
 
     /**

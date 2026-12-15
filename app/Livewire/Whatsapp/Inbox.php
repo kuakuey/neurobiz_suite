@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Whatsapp;
 
+use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
-use App\Services\Whatsapp\WhatsappCloudClient;
 use App\Services\Whatsapp\WhatsappInboxService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -16,9 +16,9 @@ class Inbox extends Component
 {
     public ?int $selected = null;
 
-    public string $draft = '';
+    public ?int $accountId = null;
 
-    public ?string $syncError = null;
+    public string $draft = '';
 
     public function mount(): void
     {
@@ -27,6 +27,13 @@ class Inbox extends Component
             $this->selected = $requested;
             $this->markRead($requested);
         }
+    }
+
+    public function filterAccount(?int $accountId): void
+    {
+        $this->accountId = $accountId ?: null;
+        $this->selected = null;
+        $this->draft = '';
     }
 
     public function selectConversation(int $conversationId): void
@@ -74,27 +81,6 @@ class Inbox extends Component
         $this->draft = '';
     }
 
-    public function syncPhoneHistory(WhatsappCloudClient $client): void
-    {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        $this->syncError = null;
-
-        try {
-            $client->syncHistory();
-        } catch (RuntimeException $exception) {
-            $message = $exception->getMessage();
-            if (str_contains($message, 'only available to WhatsApp Business App')) {
-                $message = 'Ese botón solo sirve si el número se conectó desde la app de WhatsApp Business. Tu número está registrado directo en la plataforma, así que el historial del celular no aplica. Recibir y responder se prueba en Integraciones → WhatsApp.';
-            }
-            $this->syncError = $message;
-
-            return;
-        }
-
-        session()->flash('status', 'Pedido enviado. Los chats del celular llegarán en unos momentos.');
-    }
-
     public function saveAsContact(WhatsappInboxService $inbox): void
     {
         $conversation = $this->selectedConversation();
@@ -110,13 +96,16 @@ class Inbox extends Component
         $this->redirect(route('people.show', $person), navigate: true);
     }
 
-    public function render(WhatsappCloudClient $client)
+    public function render()
     {
         $user = auth()->user();
+        $accounts = WhatsappAccount::query()->orderBy('name')->get();
+
         $conversations = $user
             ? WhatsappConversation::query()
                 ->visibleTo($user)
-                ->with('person')
+                ->when($this->accountId, fn ($query) => $query->where('whatsapp_account_id', $this->accountId))
+                ->with(['person', 'account'])
                 ->orderByDesc('last_message_at')
                 ->orderByDesc('id')
                 ->limit(80)
@@ -141,7 +130,8 @@ class Inbox extends Component
             : collect();
 
         return view('livewire.whatsapp.inbox', [
-            'configured' => $client->configured(),
+            'configured' => $accounts->contains(fn (WhatsappAccount $account) => $account->configured()),
+            'accounts' => $accounts,
             'conversations' => $conversations,
             'selectedConversation' => $selectedConversation,
             'messages' => $messages,
@@ -167,7 +157,7 @@ class Inbox extends Component
         }
 
         return WhatsappConversation::query()
-            ->with('person')
+            ->with(['person', 'account'])
             ->visibleTo($user)
             ->whereKey($conversationId)
             ->first();

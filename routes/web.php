@@ -32,6 +32,7 @@ use App\Livewire\Reports\Direction;
 use App\Livewire\Settings\ApiTester as SettingsApiTester;
 use App\Livewire\Settings\DesktopNotifications as SettingsDesktopNotifications;
 use App\Livewire\Settings\Integrations;
+use App\Livewire\Settings\WhatsappAccounts;
 use App\Livewire\Settings\Users as SettingsUsers;
 use App\Livewire\Whatsapp\Inbox as WhatsappInbox;
 use App\Livewire\Sinergia\Hey as SinergiaHey;
@@ -109,6 +110,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/notificaciones', SettingsDesktopNotifications::class)->name('settings.notifications');
     Route::get('/settings/users', SettingsUsers::class)->name('settings.users');
     Route::get('/settings/calendarios', AgendaCalendars::class)->name('settings.calendars');
+    Route::get('/settings/whatsapp', WhatsappAccounts::class)->name('settings.whatsapp');
     Route::get('/settings/integrations', Integrations::class)->name('settings.integrations');
     Route::get('/settings/api-tester', SettingsApiTester::class)->name('settings.api-tester');
 });

@@ -9,29 +9,28 @@
         @media (min-width: 1024px) {
             .whatsapp-layout {
                 grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-                height: calc(100vh - 8rem);
+                height: calc(100vh - 10rem);
             }
         }
     </style>
 
-    <x-page-header title="WhatsApp" subtitle="El mismo número en el celular (WhatsApp Business) y en esta bandeja. Lo que escribas en el teléfono aparece aquí. La respuesta libre vale 24 horas desde el último mensaje del cliente.">
-        <x-slot:actions>
-            @if ($configured && auth()->user()?->isAdmin())
-                <button type="button" wire:click="syncPhoneHistory" class="btn btn-secondary btn-sm">Traer historial del celular</button>
-            @endif
-        </x-slot:actions>
-    </x-page-header>
+    <x-page-header title="WhatsApp" subtitle="Chats de tus líneas de la API oficial. La respuesta libre vale 24 horas desde el último mensaje del cliente." />
 
-    @if ($syncError)
-        <p class="text-sm text-red-600">{{ $syncError }}</p>
+    @if ($accounts->count() > 1)
+        <div class="flex flex-wrap gap-2">
+            <button type="button" wire:click="filterAccount(null)" class="chip {{ $accountId === null ? 'is-active' : '' }}">Todas las líneas</button>
+            @foreach ($accounts as $account)
+                <button type="button" wire:click="filterAccount({{ $account->id }})" class="chip {{ $accountId === $account->id ? 'is-active' : '' }}">{{ $account->name }}</button>
+            @endforeach
+        </div>
     @endif
 
     @if (! $configured)
         <section class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
-            <p class="font-medium">WhatsApp todavía no está conectado.</p>
-            <p class="mt-1">Un administrador debe guardar el número, el token y el secreto en Integraciones.</p>
+            <p class="font-medium">Todavía no hay ninguna línea de WhatsApp activa.</p>
+            <p class="mt-1">Un administrador debe agregar el número, el token y el secreto en Configuración → WhatsApp.</p>
             @if (auth()->user()?->isAdmin())
-                <a href="{{ route('settings.integrations') }}" class="mt-3 inline-flex text-sm font-medium text-teal-800 hover:underline" wire:navigate>Abrir integraciones</a>
+                <a href="{{ route('settings.whatsapp') }}" class="mt-3 inline-flex text-sm font-medium text-teal-800 hover:underline" wire:navigate>Abrir configuración de WhatsApp</a>
             @endif
         </section>
     @endif
@@ -49,6 +48,9 @@
                             <span class="min-w-0">
                                 <span class="block truncate text-sm font-semibold text-navy">{{ $conversation->displayName() }}</span>
                                 <span class="mt-0.5 block truncate text-xs text-slate-500">{{ $conversation->last_message_preview ?: 'Sin mensajes' }}</span>
+                                @if ($accounts->count() > 1 && $conversation->account)
+                                    <span class="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{{ $conversation->account->name }}</span>
+                                @endif
                             </span>
                             <span class="shrink-0 text-right">
                                 @if ($conversation->last_message_at)
@@ -72,7 +74,12 @@
                     <div class="min-w-0">
                         <button type="button" wire:click="closeConversation" class="mb-1 text-xs font-medium text-teal-700 lg:hidden">← Chats</button>
                         <h2 class="truncate text-base font-semibold text-navy">{{ $selectedConversation->displayName() }}</h2>
-                        <p class="truncate text-xs text-slate-500">{{ $selectedConversation->phone_e164 ?: '+'.$selectedConversation->wa_id }}</p>
+                        <p class="truncate text-xs text-slate-500">
+                            {{ $selectedConversation->phone_e164 ?: '+'.$selectedConversation->wa_id }}
+                            @if ($selectedConversation->account)
+                                · Línea {{ $selectedConversation->account->name }}
+                            @endif
+                        </p>
                     </div>
                     <div class="flex shrink-0 flex-col items-end gap-2">
                         @if ($selectedConversation->person)

@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
-use App\Livewire\Settings\Integrations;
+use App\Livewire\Settings\WhatsappAccounts;
 use App\Livewire\Whatsapp\Inbox;
-use App\Models\Integration;
 use App\Models\Person;
 use App\Models\User;
+use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,7 +21,7 @@ class WhatsappCloudTest extends TestCase
 
     public function test_meta_verification_returns_the_challenge(): void
     {
-        $this->integration();
+        $account = $this->account();
 
         $this->get('/webhooks/whatsapp?'.http_build_query([
             'hub.mode' => 'subscribe',
@@ -38,7 +38,7 @@ class WhatsappCloudTest extends TestCase
 
     public function test_incoming_message_opens_a_chat_and_links_the_contact(): void
     {
-        $this->integration();
+        $account = $this->account();
         $owner = User::factory()->create();
         $person = Person::factory()->create([
             'owner_id' => $owner->id,
@@ -62,8 +62,9 @@ class WhatsappCloudTest extends TestCase
 
     public function test_status_updates_the_outbound_message(): void
     {
-        $this->integration();
+        $account = $this->account();
         $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'wa_id' => '593995737927',
             'phone_e164' => '+593995737927',
         ]);
@@ -98,7 +99,7 @@ class WhatsappCloudTest extends TestCase
 
     public function test_invalid_signature_is_rejected(): void
     {
-        $this->integration();
+        $account = $this->account();
 
         $this->postWebhook($this->textPayload('wamid.BAD', 'No'), secret: 'otra-clave')
             ->assertUnauthorized();
@@ -108,9 +109,10 @@ class WhatsappCloudTest extends TestCase
 
     public function test_inbox_sends_a_reply_inside_the_window_and_blocks_it_after(): void
     {
-        $this->integration();
+        $account = $this->account();
         $user = User::factory()->create(['role' => Role::Admin]);
         $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'wa_id' => '593995737927',
             'phone_e164' => '+593995737927',
             'name' => 'Cristhian',
@@ -152,9 +154,10 @@ class WhatsappCloudTest extends TestCase
 
     public function test_unknown_chat_can_be_saved_as_a_contact(): void
     {
-        $this->integration();
+        $account = $this->account();
         $user = User::factory()->create(['role' => Role::Admin]);
         $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'wa_id' => '593995737927',
             'phone_e164' => '+593995737927',
             'name' => 'Nuevo lead',
@@ -174,19 +177,21 @@ class WhatsappCloudTest extends TestCase
 
     public function test_a_teammate_only_sees_chats_of_their_contacts(): void
     {
-        $this->integration();
+        $account = $this->account();
         $teammate = User::factory()->create(['role' => Role::Equipo]);
         $other = User::factory()->create();
         $own = Person::factory()->create(['owner_id' => $teammate->id]);
         $foreign = Person::factory()->create(['owner_id' => $other->id]);
 
         $visible = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'person_id' => $own->id,
             'wa_id' => '593111111111',
             'name' => 'Propio',
             'last_message_at' => now(),
         ]);
         WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'person_id' => $foreign->id,
             'wa_id' => '593222222222',
             'name' => 'Ajeno',
@@ -203,8 +208,9 @@ class WhatsappCloudTest extends TestCase
 
     public function test_a_message_typed_on_the_phone_lands_in_the_same_chat(): void
     {
-        $this->integration();
+        $account = $this->account();
         $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
             'wa_id' => '593995737927',
             'phone_e164' => '+593995737927',
             'name' => 'Cristhian',
@@ -242,7 +248,7 @@ class WhatsappCloudTest extends TestCase
 
     public function test_phone_history_fills_the_thread_without_marking_it_unread(): void
     {
-        $this->integration();
+        $account = $this->account();
 
         $this->postWebhook([
             'entry' => [[
@@ -290,7 +296,7 @@ class WhatsappCloudTest extends TestCase
 
     public function test_connection_check_reads_the_phone_without_asking_for_history(): void
     {
-        $this->integration();
+        $account = $this->account();
         $admin = User::factory()->create(['role' => Role::Admin]);
 
         Http::fake([
@@ -302,12 +308,12 @@ class WhatsappCloudTest extends TestCase
         ]);
 
         Livewire::actingAs($admin)
-            ->test(Integrations::class)
-            ->call('checkWhatsapp')
-            ->assertSet('waCheck.ok', true)
-            ->assertSet('waCheck.phone', '+593 99 997 1596')
-            ->assertSet('waCheck.name', 'NeuroBiz')
-            ->assertSet('waCheck.messages', 0);
+            ->test(WhatsappAccounts::class)
+            ->call('check', $account->id)
+            ->assertSet('checks.'.$account->id.'.ok', true)
+            ->assertSet('checks.'.$account->id.'.phone', '+593 99 997 1596')
+            ->assertSet('checks.'.$account->id.'.name', 'NeuroBiz')
+            ->assertSet('checks.'.$account->id.'.messages', 0);
 
         Http::assertSent(function ($request) {
             return $request->method() === 'GET'
@@ -316,40 +322,138 @@ class WhatsappCloudTest extends TestCase
         });
     }
 
-    public function test_settings_store_the_whatsapp_credentials(): void
+    public function test_admin_adds_a_second_line_and_keeps_secrets_on_edit(): void
     {
         $admin = User::factory()->create(['role' => Role::Admin]);
 
-        Livewire::actingAs($admin)
-            ->test(Integrations::class)
-            ->set('wa_phone_number_id', '1001')
-            ->set('wa_waba_id', '2002')
-            ->set('wa_access_token', 'token')
-            ->set('wa_app_secret', 'secret')
-            ->set('wa_active', true)
-            ->call('saveWhatsapp')
-            ->assertSet('wa_verify_token', fn (string $token) => strlen($token) >= 16);
+        $component = Livewire::actingAs($admin)
+            ->test(WhatsappAccounts::class)
+            ->call('newAccount')
+            ->set('name', 'Soporte')
+            ->set('phone_number_id', '3003')
+            ->set('access_token', 'token-soporte')
+            ->set('app_secret', 'secret-soporte')
+            ->call('save')
+            ->assertHasNoErrors();
 
-        $integration = Integration::ofType('whatsapp');
-        $this->assertTrue($integration->is_active);
-        $this->assertSame('1001', $integration->credential('phone_number_id'));
-        $this->assertNotSame('', $integration->credential('verify_token'));
+        $account = WhatsappAccount::query()->where('phone_number_id', '3003')->firstOrFail();
+        $this->assertTrue($account->is_active);
+        $this->assertSame('token-soporte', $account->accessToken());
+        $this->assertGreaterThanOrEqual(16, strlen($account->verifyToken()));
+
+        $component
+            ->call('edit', $account->id)
+            ->assertSet('access_token', '')
+            ->set('name', 'Soporte 24/7')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $account->refresh();
+        $this->assertSame('Soporte 24/7', $account->name);
+        $this->assertSame('token-soporte', $account->accessToken());
+        $this->assertSame('secret-soporte', $account->appSecret());
+
+        Livewire::actingAs($admin)
+            ->test(WhatsappAccounts::class)
+            ->call('newAccount')
+            ->set('name', 'Repetida')
+            ->set('phone_number_id', '3003')
+            ->set('access_token', 'x')
+            ->set('app_secret', 'y')
+            ->call('save')
+            ->assertHasErrors('phone_number_id');
     }
 
-    private function integration(): void
+    public function test_each_line_receives_its_own_messages_and_signature(): void
     {
-        Integration::query()->create([
-            'type' => 'whatsapp',
-            'name' => 'WhatsApp',
-            'base_url' => 'https://graph.facebook.com',
+        $first = $this->account();
+        $second = $this->account('2002', 'secret-2', 'Soporte', 'verify-2');
+
+        $payload = $this->textPayload('wamid.L2', 'Hola soporte', phoneNumberId: '2002');
+
+        $this->postWebhook($payload, secret: 'secret-2')->assertOk();
+
+        $conversation = WhatsappConversation::query()->firstOrFail();
+        $this->assertSame($second->id, $conversation->whatsapp_account_id);
+
+        // La misma persona puede escribir a la otra línea y es otro chat.
+        $this->postWebhook($this->textPayload('wamid.L1', 'Hola ventas'), secret: 'secret')->assertOk();
+        $this->assertSame(2, WhatsappConversation::query()->count());
+        $this->assertSame(
+            [$first->id, $second->id],
+            WhatsappConversation::query()->orderBy('whatsapp_account_id')->pluck('whatsapp_account_id')->all()
+        );
+
+        // Firmar con el secreto de una línea no sirve para entregar en otra.
+        $this->postWebhook($this->textPayload('wamid.X', 'Intruso', phoneNumberId: '2002'), secret: 'secret')->assertOk();
+        $this->assertSame(0, WhatsappMessage::query()->where('wa_message_id', 'wamid.X')->count());
+    }
+
+    public function test_meta_verification_accepts_the_token_of_any_line(): void
+    {
+        $this->account();
+        $this->account('2002', 'secret-2', 'Soporte', 'verify-2');
+
+        $this->get('/webhooks/whatsapp?'.http_build_query([
+            'hub.mode' => 'subscribe',
+            'hub.verify_token' => 'verify-2',
+            'hub.challenge' => '777',
+        ]))->assertOk()->assertSee('777');
+    }
+
+    public function test_a_reply_goes_out_through_the_line_of_the_chat(): void
+    {
+        $this->account();
+        $second = $this->account('2002', 'secret-2', 'Soporte', 'verify-2');
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $second->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.S2']]])]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->set('draft', 'Desde soporte')
+            ->call('send')
+            ->assertHasNoErrors();
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/2002/messages'));
+    }
+
+    public function test_only_admins_open_the_whatsapp_settings(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => Role::Equipo]))
+            ->get(route('settings.whatsapp'))
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]))
+            ->get(route('settings.whatsapp'))
+            ->assertOk()
+            ->assertSee('Agregar línea');
+    }
+
+    private function account(
+        string $phoneNumberId = '1001',
+        string $secret = 'secret',
+        string $name = 'Ventas',
+        string $verify = 'verify-token',
+    ): WhatsappAccount {
+        return WhatsappAccount::query()->create([
+            'name' => $name,
+            'phone_number_id' => $phoneNumberId,
+            'waba_id' => '9009',
+            'graph_version' => 'v22.0',
             'is_active' => true,
             'credentials' => [
-                'phone_number_id' => '1001',
-                'waba_id' => '2002',
                 'access_token' => 'token',
-                'app_secret' => 'secret',
-                'verify_token' => 'verify-token',
-                'graph_version' => 'v22.0',
+                'app_secret' => $secret,
+                'verify_token' => $verify,
             ],
         ]);
     }
@@ -379,14 +483,14 @@ class WhatsappCloudTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function textPayload(string $id, string $body): array
+    private function textPayload(string $id, string $body, string $phoneNumberId = '1001'): array
     {
         return [
             'entry' => [[
                 'changes' => [[
                     'field' => 'messages',
                     'value' => [
-                        'metadata' => ['phone_number_id' => '1001'],
+                        'metadata' => ['phone_number_id' => $phoneNumberId],
                         'contacts' => [[
                             'profile' => ['name' => 'Cristhian 🌪️'],
                             'wa_id' => '593995737927',

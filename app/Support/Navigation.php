@@ -38,6 +38,12 @@ class Navigation
                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M4.5 9h15M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
             ];
             $settingsChildren[] = [
+                'label' => 'WhatsApp',
+                'route' => 'settings.whatsapp',
+                'active' => $r('settings.whatsapp'),
+                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.7-5.2A8.5 8.5 0 1 1 21 12Z"/>',
+            ];
+            $settingsChildren[] = [
                 'label' => 'Integraciones',
                 'route' => 'settings.integrations',
                 'active' => $r('settings.integrations'),

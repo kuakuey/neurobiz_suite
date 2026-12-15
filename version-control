@@ -1,4 +1,4 @@
-1.15.0
+1.16.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -36,3 +36,4 @@ Historial
 - 1.13.0 — Nueva sección de WhatsApp con la API oficial: credenciales, webhook, chats y respuesta dentro de 24 horas.
 - 1.14.0 — La bandeja comparte el número con WhatsApp Business del celular: guarda esos mensajes y puede traer el historial.
 - 1.15.0 — Integraciones prueba la API de WhatsApp consultando el número, sin pedir el historial del celular.
+- 1.16.0 — WhatsApp tiene su propia sección en Configuración con varias líneas, pruebas por línea y datos para Meta; sale de Integraciones.

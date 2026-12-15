@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class WhatsappConversation extends Model
 {
     protected $fillable = [
+        'whatsapp_account_id',
         'person_id',
         'wa_id',
         'phone_e164',
@@ -27,6 +28,11 @@ class WhatsappConversation extends Model
             'last_inbound_at' => 'datetime',
             'unread_count' => 'integer',
         ];
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(WhatsappAccount::class, 'whatsapp_account_id');
     }
 
     public function person(): BelongsTo
