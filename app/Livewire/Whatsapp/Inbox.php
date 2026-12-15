@@ -83,7 +83,11 @@ class Inbox extends Component
         try {
             $client->syncHistory();
         } catch (RuntimeException $exception) {
-            $this->syncError = $exception->getMessage();
+            $message = $exception->getMessage();
+            if (str_contains($message, 'only available to WhatsApp Business App')) {
+                $message = 'Ese botón solo sirve si el número se conectó desde la app de WhatsApp Business. Tu número está registrado directo en la plataforma, así que el historial del celular no aplica. Recibir y responder se prueba en Integraciones → WhatsApp.';
+            }
+            $this->syncError = $message;
 
             return;
         }

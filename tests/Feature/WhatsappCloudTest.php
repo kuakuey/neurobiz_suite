@@ -288,6 +288,34 @@ class WhatsappCloudTest extends TestCase
         $this->assertSame('inbound', WhatsappMessage::query()->where('wa_message_id', 'wamid.OLD-IN')->value('direction'));
     }
 
+    public function test_connection_check_reads_the_phone_without_asking_for_history(): void
+    {
+        $this->integration();
+        $admin = User::factory()->create(['role' => Role::Admin]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'display_phone_number' => '+593 99 997 1596',
+                'verified_name' => 'NeuroBiz',
+                'quality_rating' => 'GREEN',
+            ]),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(Integrations::class)
+            ->call('checkWhatsapp')
+            ->assertSet('waCheck.ok', true)
+            ->assertSet('waCheck.phone', '+593 99 997 1596')
+            ->assertSet('waCheck.name', 'NeuroBiz')
+            ->assertSet('waCheck.messages', 0);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'GET'
+                && str_contains($request->url(), '/v22.0/1001')
+                && ! str_contains($request->url(), 'smb_app_data');
+        });
+    }
+
     public function test_settings_store_the_whatsapp_credentials(): void
     {
         $admin = User::factory()->create(['role' => Role::Admin]);

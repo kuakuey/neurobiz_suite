@@ -83,6 +83,41 @@ class WhatsappCloudClient
     }
 
     /**
+     * Consulta el número en Meta. No pide historial ni envía mensajes.
+     *
+     * @return array<string, mixed>
+     */
+    public function phoneProfile(): array
+    {
+        $integration = Integration::ofType('whatsapp');
+        $phoneNumberId = (string) ($integration?->credential('phone_number_id') ?? '');
+        $token = (string) ($integration?->credential('access_token') ?? '');
+        $version = (string) ($integration?->credential('graph_version') ?: 'v22.0');
+        if (preg_match('/^v\d+\.\d+$/', $version) !== 1) {
+            $version = 'v22.0';
+        }
+
+        if ($phoneNumberId === '' || $token === '') {
+            throw new RuntimeException('Guarda el Phone number ID y el token antes de probar.');
+        }
+
+        $response = Http::timeout(20)
+            ->acceptJson()
+            ->withToken($token)
+            ->get('https://graph.facebook.com/'.$version.'/'.$phoneNumberId, [
+                'fields' => 'display_phone_number,verified_name,quality_rating,code_verification_status',
+            ]);
+
+        if (! $response->successful()) {
+            $message = $response->json('error.message') ?: 'Meta rechazó la consulta del número.';
+
+            throw new RuntimeException($message);
+        }
+
+        return $response->json();
+    }
+
+    /**
      * Pide una sola vez el historial del WhatsApp Business del celular.
      *
      * @return array<string, mixed>

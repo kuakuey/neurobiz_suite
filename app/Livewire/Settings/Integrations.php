@@ -6,10 +6,13 @@ use App\Jobs\DispatchOutboundEventJob;
 use App\Models\InboundWebhookLog;
 use App\Models\Integration;
 use App\Models\OutboundEvent;
+use App\Models\WhatsappMessage;
+use App\Services\Whatsapp\WhatsappCloudClient;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use RuntimeException;
 
 #[Layout('layouts.app')]
 #[Title('Integraciones')]
@@ -52,6 +55,9 @@ class Integrations extends Component
     public string $wa_graph_version = 'v22.0';
 
     public bool $wa_active = false;
+
+    /** @var array<string, mixed>|null */
+    public ?array $waCheck = null;
 
     public ?string $apiToken = null;
 
@@ -156,6 +162,35 @@ class Integrations extends Component
         );
 
         session()->flash('status', 'WhatsApp guardado.');
+    }
+
+    public function checkWhatsapp(WhatsappCloudClient $client): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        try {
+            $profile = $client->phoneProfile();
+        } catch (RuntimeException $exception) {
+            $this->waCheck = [
+                'ok' => false,
+                'error' => $exception->getMessage(),
+            ];
+
+            return;
+        }
+
+        $last = WhatsappMessage::query()->latest('id')->first();
+        $this->waCheck = [
+            'ok' => true,
+            'phone' => $profile['display_phone_number'] ?? '—',
+            'name' => $profile['verified_name'] ?? '—',
+            'quality' => $profile['quality_rating'] ?? '—',
+            'verification' => $profile['code_verification_status'] ?? '—',
+            'active' => (bool) Integration::ofType('whatsapp')?->is_active,
+            'messages' => WhatsappMessage::query()->count(),
+            'last' => $last?->body,
+            'last_at' => $last?->wa_timestamp?->timezone(config('app.timezone'))->format('d/m/Y H:i'),
+        ];
     }
 
     public function generateApiToken(): void
