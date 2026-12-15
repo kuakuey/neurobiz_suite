@@ -2,13 +2,16 @@
 # Baja los cambios de git y deja el CRM al día: PHP, Node, CSS, migraciones y caché.
 # Comando rápido: composer actualizar
 set -euo pipefail
-cd "$(dirname "$0")"
+
+SOURCE="${BASH_SOURCE[0]}"
+ROOT="$(cd "$(dirname "$SOURCE")" && pwd)"
+cd "$ROOT"
 
 # El pull puede traer una versión nueva de este archivo. Se vuelve a ejecutar
-# para que los pasos de abajo sean los que acaban de llegar.
+# con la ruta completa: Composer llama `bash actualizar.sh` y $0 no está en el PATH.
 if [ "${1:-}" != "--seguir" ]; then
     git pull
-    exec "$0" --seguir
+    exec bash "$ROOT/actualizar.sh" --seguir
 fi
 
 composer install --no-interaction --prefer-dist --no-progress
