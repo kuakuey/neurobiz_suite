@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::get('/people/{person}', [PeopleController::class, 'show']);
     Route::post('/people', [PeopleController::class, 'store']);
+    Route::patch('/people/{person}', [PeopleController::class, 'update']);
 
     Route::post('/deals', [DealsController::class, 'store']);
     Route::patch('/deals/{deal}/stage', [DealsController::class, 'changeStage']);

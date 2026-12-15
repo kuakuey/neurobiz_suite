@@ -3,6 +3,7 @@
 use App\Http\Controllers\Agenda\ExportMonthController;
 use App\Http\Controllers\Webhooks\ChatwootWebhookController;
 use App\Http\Controllers\Webhooks\DiagnosticWebhookController;
+use App\Http\Controllers\Webhooks\WhatsappWebhookController;
 use App\Livewire\Activities\Index as ActivitiesIndex;
 use App\Livewire\Agenda\Board as AgendaBoard;
 use App\Livewire\Agenda\Book as AgendaBook;
@@ -32,6 +33,7 @@ use App\Livewire\Settings\ApiTester as SettingsApiTester;
 use App\Livewire\Settings\DesktopNotifications as SettingsDesktopNotifications;
 use App\Livewire\Settings\Integrations;
 use App\Livewire\Settings\Users as SettingsUsers;
+use App\Livewire\Whatsapp\Inbox as WhatsappInbox;
 use App\Livewire\Sinergia\Hey as SinergiaHey;
 use App\Livewire\Sinergia\HeyShow as SinergiaHeyShow;
 use App\Livewire\Sinergia\ProjectShow as SinergiaProjectShow;
@@ -57,6 +59,8 @@ Route::post('/logout', function () {
 
 Route::post('/webhooks/chatwoot', ChatwootWebhookController::class)->name('webhooks.chatwoot');
 Route::post('/webhooks/diagnostico', DiagnosticWebhookController::class)->name('webhooks.diagnostico');
+Route::get('/webhooks/whatsapp', [WhatsappWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
+Route::post('/webhooks/whatsapp', [WhatsappWebhookController::class, 'receive'])->name('webhooks.whatsapp');
 
 Route::get('/embed/chatwoot', ChatwootPanel::class)->name('embed.chatwoot');
 
@@ -79,6 +83,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/sinergia/hey/{conversation}', SinergiaHeyShow::class)->name('sinergia.hey.show');
     Route::get('/sinergia/proyectos/{project}', SinergiaProjectShow::class)->name('sinergia.projects.show');
     Route::get('/sinergia/tareas/{task}', SinergiaTaskShow::class)->name('sinergia.tasks.show');
+
+    Route::get('/whatsapp', WhatsappInbox::class)->name('whatsapp.inbox');
 
     Route::get('/contactos', PeopleIndex::class)->name('contactos.index');
     Route::get('/people', PeopleIndex::class)->name('people.index');

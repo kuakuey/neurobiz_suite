@@ -16,6 +16,7 @@ use Livewire\WithPagination;
 #[Title('Contactos')]
 class Index extends Component
 {
+    use EditsPersonInline;
     use WithPagination;
     use WithoutUrlPagination;
 
@@ -38,16 +39,22 @@ class Index extends Component
     {
         $this->resetPage();
         $this->selected = null;
+        $this->cancelPersonEdit();
     }
 
     public function updatingFiltro(): void
     {
         $this->resetPage();
         $this->selected = null;
+        $this->cancelPersonEdit();
     }
 
     public function selectPerson(int $personId): void
     {
+        if ($this->editingPersonId !== null && $this->editingPersonId !== $personId) {
+            $this->cancelPersonEdit();
+        }
+
         $this->selected = $personId;
     }
 
@@ -183,6 +190,9 @@ class Index extends Component
             'selectedPerson' => $selectedPerson,
             'canViewUnassigned' => $canViewUnassigned,
             'users' => $canViewUnassigned
+                ? User::query()->orderBy('name')->get(['id', 'name'])
+                : collect(),
+            'editors' => auth()->user()?->canEditAnyCrm()
                 ? User::query()->orderBy('name')->get(['id', 'name'])
                 : collect(),
         ]);

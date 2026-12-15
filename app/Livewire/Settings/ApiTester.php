@@ -36,6 +36,8 @@ class ApiTester extends Component
 
     public string $calendarColor = '#7c3aed';
 
+    public string $requestBody = '';
+
     public ?string $apiToken = null;
 
     public ?int $responseStatus = null;
@@ -47,6 +49,7 @@ class ApiTester extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
+        $this->requestBody = $this->sampleContactJson();
     }
 
     public function generateApiToken(): void
@@ -85,7 +88,9 @@ class ApiTester extends Component
             $request->headers->set('Accept', 'application/json');
             $request->headers->set('Authorization', 'Bearer '.$this->apiToken);
 
-            $kernelResponse = app()->handle($request);
+            $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
+            $kernelResponse = $kernel->handle($request);
+            $kernel->terminate($request, $kernelResponse);
             $this->responseStatus = $kernelResponse->getStatusCode();
             $content = $kernelResponse->getContent() ?: '';
             $decoded = json_decode($content, true);
@@ -120,6 +125,9 @@ class ApiTester extends Component
                 'type' => $this->productType ?: null,
             ])],
             'products.show' => ['GET', '/api/v1/products/'.$this->requiredId(), []],
+            'people.show' => ['GET', '/api/v1/people/'.$this->requiredId(), []],
+            'people.store' => ['POST', '/api/v1/people', $this->jsonBody()],
+            'people.update' => ['PATCH', '/api/v1/people/'.$this->requiredId(), $this->jsonBody()],
             default => ['GET', '/api/v1/events', $agendaQuery],
         };
     }
@@ -142,6 +150,66 @@ class ApiTester extends Component
         ]);
     }
 
+    /**
+     * @return array<mixed>
+     */
+    private function jsonBody(): array
+    {
+        $raw = trim($this->requestBody);
+        if ($raw === '') {
+            throw new \InvalidArgumentException('Escribe el JSON del contacto.');
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            throw new \InvalidArgumentException('El JSON del contacto no es válido.');
+        }
+
+        return $decoded;
+    }
+
+    private function sampleContactJson(): string
+    {
+        $sample = [[
+            'body' => [
+                'event' => 'message_created',
+                'account' => ['id' => 184647, 'name' => 'NeuroBiz'],
+                'sender' => [
+                    'id' => 1134883351,
+                    'name' => 'Cristhian 🌪️',
+                    'phone_number' => '+593995737927',
+                    'email' => '1600@gmail.com',
+                    'contact_type' => 'lead',
+                    'type' => 'contact',
+                    'additional_attributes' => [
+                        'city' => '',
+                        'country' => 'Ecuador',
+                    ],
+                ],
+                'conversation' => [
+                    'id' => 291,
+                    'channel' => 'Channel::Whatsapp',
+                    'status' => 'open',
+                    'labels' => ['bot_activado'],
+                    'custom_attributes' => ['estado_de_conversacion' => 'BotActivado'],
+                    'contact_inbox' => ['source_id' => '593995737927'],
+                    'meta' => [
+                        'sender' => [
+                            'id' => 1134883351,
+                            'name' => 'Cristhian 🌪️',
+                            'phone_number' => '+593995737927',
+                            'type' => 'contact',
+                        ],
+                        'assignee' => ['id' => 269650, 'name' => 'Admin', 'type' => 'user'],
+                    ],
+                ],
+                'inbox' => ['id' => 144739, 'name' => 'Neurito WhatsApp'],
+            ],
+        ]];
+
+        return json_encode($sample, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '';
+    }
+
     private function requiredId(): string
     {
         $id = trim($this->resourceId);
@@ -156,6 +224,9 @@ class ApiTester extends Component
     {
         return view('livewire.settings.api-tester', [
             'endpoints' => [
+                'people.store' => 'Crear o actualizar contacto · POST /api/v1/people',
+                'people.update' => 'Editar contacto · PATCH /api/v1/people/{id}',
+                'people.show' => 'Ver contacto · GET /api/v1/people/{id}',
                 'calendars.store' => 'Crear calendario · POST /api/v1/calendars',
                 'calendars.show' => 'Ver calendario · GET /api/v1/calendars/{id}',
                 'calendars.index' => 'Ver calendarios · GET /api/v1/calendars',

@@ -21,7 +21,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"name\": \"{{ $json.body.contact.name || $json.data.person.name }}\",\n  \"phone\": \"{{ $json.body.contact.phone_number || $json.data.person.phone_e164 }}\",\n  \"email\": \"{{ $json.body.contact.email || $json.data.person.email }}\",\n  \"source\": \"chatwoot\",\n  \"chatwoot_contact_id\": \"{{ $json.body.contact.id }}\"\n}",
+        "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {}
       },
       "id": "upsert",

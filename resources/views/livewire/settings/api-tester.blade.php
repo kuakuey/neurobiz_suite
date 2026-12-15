@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <x-page-header title="Probar APIs">
         <p class="page-subtitle">
-            Playground admin para crear y ver calendarios, ver productos y ver agendas. Base:
+            Playground admin para crear y editar contactos, calendarios, productos y agendas. Base:
             <code class="break-all rounded bg-slate-100 px-1 text-xs">{{ $apiBase }}</code>
         </p>
     </x-page-header>
@@ -33,10 +33,18 @@
             </select>
         </div>
 
-        @if (in_array($endpoint, ['events.show', 'calendars.show', 'products.show'], true))
+        @if (in_array($endpoint, ['events.show', 'calendars.show', 'products.show', 'people.show', 'people.update'], true))
             <div>
                 <label class="text-xs font-medium uppercase tracking-wide text-slate-500">ID</label>
                 <input type="text" wire:model="resourceId" class="mt-1 w-full rounded-lg border-slate-300 text-sm" placeholder="ID del recurso">
+            </div>
+        @endif
+
+        @if (in_array($endpoint, ['people.store', 'people.update'], true))
+            <div>
+                <label class="text-xs font-medium uppercase tracking-wide text-slate-500">JSON del contacto</label>
+                <textarea wire:model="requestBody" rows="16" class="mt-1 w-full rounded-lg border-slate-300 font-mono text-xs"></textarea>
+                <p class="mt-1 text-xs text-slate-500">Puedes pegar el JSON de n8n. Ciudad y país van en <code>additional_attributes</code>, o como <code>city</code> y <code>country</code> si el cuerpo es plano. Un teléfono +593 sin país queda como Ecuador.</p>
             </div>
         @endif
 

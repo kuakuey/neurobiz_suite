@@ -5,6 +5,7 @@ namespace App\Livewire\People;
 use App\Models\Activity;
 use App\Models\Person;
 use App\Models\User;
+use App\Models\WhatsappConversation;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -13,6 +14,8 @@ use Livewire\Component;
 #[Title('Ficha de persona')]
 class Show extends Component
 {
+    use EditsPersonInline;
+
     public Person $person;
 
     public string $taskTitle = '';
@@ -83,7 +86,20 @@ class Show extends Component
         return view('livewire.people.show', [
             'canAssign' => $canAssign,
             'users' => $canAssign ? User::query()->orderBy('name')->get(['id', 'name']) : collect(),
+            'editors' => auth()->user()?->canEditAnyCrm()
+                ? User::query()->orderBy('name')->get(['id', 'name'])
+                : collect(),
+            'whatsappConversation' => WhatsappConversation::query()
+                ->where('person_id', $this->person->id)
+                ->latest('last_message_at')
+                ->first(),
         ]);
+    }
+
+    protected function afterPersonSaved(Person $person): void
+    {
+        $this->person = $person;
+        $this->reload();
     }
 
     private function reload(): void

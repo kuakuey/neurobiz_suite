@@ -8,7 +8,7 @@ use App\Models\Person;
 use App\Models\Pipeline;
 use App\Services\EventDispatcher;
 use App\Services\PersonMatcher;
-use App\Support\PhoneNormalizer;
+use App\Support\IncomingContact;
 use Illuminate\Support\Arr;
 
 class ChatwootSyncService
@@ -214,17 +214,17 @@ class ChatwootSyncService
 
     private function contactHints(array $contact, array $conversation = []): array
     {
-        $phone = $contact['phone_number'] ?? $contact['phone'] ?? null;
+        $hints = IncomingContact::normalize([
+            'event' => 'contact_updated',
+            'contact' => $contact,
+            'conversation' => $conversation,
+        ]);
 
-        return [
-            'name' => $contact['name'] ?? $contact['available_name'] ?? 'Contacto Chatwoot',
-            'phone' => $phone,
-            'phone_e164' => PhoneNormalizer::toE164($phone),
-            'email' => $contact['email'] ?? null,
-            'identifier' => $contact['identifier'] ?? null,
-            'chatwoot_contact_id' => $contact['id'] ?? ($conversation['contact_id'] ?? null),
-            'source' => 'chatwoot',
-        ];
+        if (! isset($hints['name'])) {
+            $hints['name'] = 'Contacto Chatwoot';
+        }
+
+        return $hints;
     }
 
     private function isEchoFromCrm(array $payload): bool

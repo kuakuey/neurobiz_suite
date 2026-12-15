@@ -39,6 +39,20 @@ class Integrations extends Component
 
     public bool $n8n_active = false;
 
+    public string $wa_phone_number_id = '';
+
+    public string $wa_waba_id = '';
+
+    public string $wa_access_token = '';
+
+    public string $wa_app_secret = '';
+
+    public string $wa_verify_token = '';
+
+    public string $wa_graph_version = 'v22.0';
+
+    public bool $wa_active = false;
+
     public ?string $apiToken = null;
 
     public function mount(): void
@@ -59,6 +73,15 @@ class Integrations extends Component
         $this->n8n_header_name = (string) ($n8n?->credential('header_name') ?? 'X-N8N-Auth');
         $this->n8n_header_value = (string) ($n8n?->credential('header_value') ?? '');
         $this->n8n_active = (bool) ($n8n?->is_active ?? false);
+
+        $whatsapp = Integration::ofType('whatsapp');
+        $this->wa_phone_number_id = (string) ($whatsapp?->credential('phone_number_id') ?? '');
+        $this->wa_waba_id = (string) ($whatsapp?->credential('waba_id') ?? '');
+        $this->wa_access_token = (string) ($whatsapp?->credential('access_token') ?? '');
+        $this->wa_app_secret = (string) ($whatsapp?->credential('app_secret') ?? '');
+        $this->wa_verify_token = (string) ($whatsapp?->credential('verify_token') ?? '');
+        $this->wa_graph_version = (string) ($whatsapp?->credential('graph_version') ?: 'v22.0');
+        $this->wa_active = (bool) ($whatsapp?->is_active ?? false);
     }
 
     public function saveChatwoot(): void
@@ -105,6 +128,36 @@ class Integrations extends Component
         session()->flash('status', 'n8n guardado.');
     }
 
+    public function saveWhatsapp(): void
+    {
+        if (trim($this->wa_verify_token) === '') {
+            $this->wa_verify_token = Str::random(32);
+        }
+
+        if (trim($this->wa_graph_version) === '') {
+            $this->wa_graph_version = 'v22.0';
+        }
+
+        Integration::query()->updateOrCreate(
+            ['type' => 'whatsapp'],
+            [
+                'name' => 'WhatsApp',
+                'base_url' => 'https://graph.facebook.com',
+                'is_active' => $this->wa_active,
+                'credentials' => [
+                    'phone_number_id' => trim($this->wa_phone_number_id),
+                    'waba_id' => trim($this->wa_waba_id),
+                    'access_token' => trim($this->wa_access_token),
+                    'app_secret' => trim($this->wa_app_secret),
+                    'verify_token' => trim($this->wa_verify_token),
+                    'graph_version' => trim($this->wa_graph_version),
+                ],
+            ]
+        );
+
+        session()->flash('status', 'WhatsApp guardado.');
+    }
+
     public function generateApiToken(): void
     {
         $this->apiToken = auth()->user()->createToken('n8n')->plainTextToken;
@@ -126,6 +179,7 @@ class Integrations extends Component
             'inbound' => InboundWebhookLog::query()->latest()->limit(30)->get(),
             'outbound' => OutboundEvent::query()->latest()->limit(30)->get(),
             'webhookUrl' => url('/webhooks/chatwoot'),
+            'whatsappWebhookUrl' => url('/webhooks/whatsapp'),
             'diagnosticUrl' => url('/webhooks/diagnostico'),
             'apiBase' => url('/api/v1'),
         ]);

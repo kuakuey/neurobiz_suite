@@ -37,7 +37,7 @@
             const path = window.location.pathname;
             this.groups.agenda = path.startsWith('/agenda');
             this.groups.sinergia = path.startsWith('/sinergia');
-            this.groups.crm = ['/deals', '/contactos', '/people', '/organizations'].some((prefix) => path.startsWith(prefix));
+            this.groups.crm = ['/deals', '/contactos', '/people', '/organizations', '/whatsapp'].some((prefix) => path.startsWith(prefix));
             this.groups.settings = path.startsWith('/settings');
         },
     }"

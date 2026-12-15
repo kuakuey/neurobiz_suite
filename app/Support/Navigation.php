@@ -108,7 +108,7 @@ class Navigation
             [
                 'key' => 'crm',
                 'label' => 'CRM',
-                'active' => $r('deals.*', 'contactos.*', 'people.*', 'organizations.*'),
+                'active' => $r('deals.*', 'contactos.*', 'people.*', 'organizations.*', 'whatsapp.*'),
                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 19.5V9.75A1.75 1.75 0 0 1 5.25 8h3.5v11.5m0 0h6.5m-6.5 0V5.25A1.75 1.75 0 0 1 10.5 3.5h3A1.75 1.75 0 0 1 15.25 5.25V19.5m0 0h3.25A1.75 1.75 0 0 0 20.25 17.75V12A1.75 1.75 0 0 0 18.5 10.25H15.25"/>',
                 'children' => [
                     [
@@ -122,6 +122,12 @@ class Navigation
                         'route' => 'contactos.index',
                         'active' => $r('contactos.*', 'people.*'),
                         'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1m14.5-7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/>',
+                    ],
+                    [
+                        'label' => 'WhatsApp',
+                        'route' => 'whatsapp.inbox',
+                        'active' => $r('whatsapp.*'),
+                        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M5 6.5h14v8H8.5L5 18V6.5Z"/>',
                     ],
                     [
                         'label' => 'Empresas',
@@ -153,6 +159,6 @@ class Navigation
      */
     public static function hidesBottomNav(): bool
     {
-        return request()->routeIs('sinergia.hey.show');
+        return request()->routeIs('sinergia.hey.show', 'whatsapp.inbox');
     }
 }
