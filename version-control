@@ -1,4 +1,4 @@
-1.7.1
+1.8.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -26,3 +26,4 @@ Historial
 - 1.6.0 — El formulario de calendario se reordena por secciones, oculta las horas de los días desmarcados y permite copiar un horario a los demás días.
 - 1.7.0 — El formulario de calendario se divide en dos páginas como un libro (datos y reglas a la izquierda; horario semanal y fechas especiales a la derecha) y todos los días empiezan desactivados.
 - 1.7.1 — El modal de calendario ocupa todo el ancho disponible.
+- 1.8.0 — Un script baja los cambios de git y actualiza dependencias, estilos, migraciones y caché.
