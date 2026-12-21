@@ -6,6 +6,7 @@ use App\Livewire\People\Index;
 use App\Livewire\People\Show;
 use App\Models\Activity;
 use App\Models\Deal;
+use App\Models\Offering;
 use App\Models\Person;
 use App\Models\Pipeline;
 use App\Models\User;
@@ -35,6 +36,7 @@ class PersonInlineEditTest extends TestCase
         Livewire::actingAs($user)
             ->test(Index::class)
             ->assertSee('Ana Ruiz')
+            ->assertSee('bot_activado')
             ->assertSee('Ver ficha')
             ->assertSee(route('contactos.show', $person), false)
             ->assertDontSee('wire:model="editCity"', false);
@@ -43,6 +45,29 @@ class PersonInlineEditTest extends TestCase
             ->get(route('contactos.show', $person))
             ->assertOk()
             ->assertSee('Ana Ruiz');
+    }
+
+    public function test_saving_a_label_categorizes_the_contact_on_the_card(): void
+    {
+        $user = User::factory()->create();
+        $person = Person::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'Carla Vega',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->call('startPersonEdit', $person->id)
+            ->set('editLabels', 'VIP')
+            ->call('savePersonEdit')
+            ->assertSee('VIP');
+
+        $this->assertSame(['VIP'], $person->fresh()->labels());
+
+        Livewire::actingAs($user)
+            ->test(Index::class)
+            ->assertSee('Carla Vega')
+            ->assertSee('VIP');
     }
 
     public function test_person_page_edits_in_place_without_leaving_the_card(): void
@@ -125,7 +150,7 @@ class PersonInlineEditTest extends TestCase
             ->assertSee('Canal')
             ->assertSee('Bandeja')
             ->assertSee('Neurito')
-            ->assertSee('Etiquetas')
+            ->assertSee('Etiqueta')
             ->assertSee('interesado, bot_activado')
             ->assertSee('Notas')
             ->assertSee('Quiere el plan Pro');
@@ -167,24 +192,30 @@ class PersonInlineEditTest extends TestCase
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Ana Ruiz']);
         $pipeline = Pipeline::query()->where('slug', 'neurobusiness-b2b')->firstOrFail();
         $stage = $pipeline->firstStage();
+        $offering = Offering::query()->where('slug', 'mentoring-mensual')->firstOrFail();
 
         Livewire::actingAs($user)
             ->test(Show::class, ['person' => $person])
             ->call('openDealModal')
             ->assertSet('crmModal', 'deal')
             ->assertSee('Crear en pipeline')
+            ->assertSee('Producto')
+            ->assertSee($offering->name)
             ->set('dealTitle', 'Oportunidad · Ana Ruiz')
             ->set('dealAmount', '1200')
+            ->set('dealOfferingId', $offering->id)
             ->set('dealPipelineId', $pipeline->id)
             ->set('dealStageId', $stage->id)
             ->call('saveDeal')
             ->assertSet('crmModal', null)
             ->assertSet('tab', 'pipeline')
+            ->assertSee('Oportunidades de este contacto.')
             ->assertSee('Oportunidad · Ana Ruiz');
 
-        $deal = Deal::query()->firstOrFail();
+        $deal = Deal::query()->where('title', 'Oportunidad · Ana Ruiz')->firstOrFail();
         $this->assertSame($person->id, $deal->person_id);
         $this->assertSame($pipeline->id, $deal->pipeline_id);
+        $this->assertSame($offering->id, $deal->offering_id);
         $this->assertSame('manual', $deal->source);
         $this->assertSame('1200.00', (string) $deal->amount);
     }

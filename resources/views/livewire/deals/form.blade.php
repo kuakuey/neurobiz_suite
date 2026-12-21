@@ -27,9 +27,9 @@
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
-                <label class="mb-1 block text-sm font-medium">Oferta</label>
+                <label class="mb-1 block text-sm font-medium">Producto <span class="font-normal text-slate-400">· opcional</span></label>
                 <select wire:model.live="offering_id" class="w-full rounded-lg border-slate-300 text-sm">
-                    <option value="">—</option>
+                    <option value="">Sin producto</option>
                     @foreach ($offerings as $offering)
                         <option value="{{ $offering->id }}">{{ $offering->name }}</option>
                     @endforeach

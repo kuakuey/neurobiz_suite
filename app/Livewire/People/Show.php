@@ -5,6 +5,7 @@ namespace App\Livewire\People;
 use App\Models\Activity;
 use App\Models\Meeting;
 use App\Models\Person;
+use App\Models\Offering;
 use App\Models\Pipeline;
 use App\Models\User;
 use App\Models\WhatsappConversation;
@@ -13,6 +14,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
@@ -29,6 +31,7 @@ class Show extends Component
 
     public ?string $assignError = null;
 
+    #[Url]
     public string $tab = 'historial';
 
     public string $historyRange = '6m';
@@ -49,11 +52,19 @@ class Show extends Component
 
     public ?int $dealStageId = null;
 
+    public ?int $dealOfferingId = null;
+
     public function mount(Person $person): void
     {
         abort_unless(auth()->user()?->canViewPerson($person), 403);
         $this->person = $person;
+        $this->tab = $this->normalizeTab($this->tab);
         $this->reload();
+    }
+
+    public function updatedTab(string $tab): void
+    {
+        $this->tab = $this->normalizeTab($tab);
     }
 
     public function startPersonEdit(int $personId): void
@@ -79,6 +90,7 @@ class Show extends Component
 
         $this->dealTitle = 'Oportunidad · '.$this->person->name;
         $this->dealAmount = null;
+        $this->dealOfferingId = null;
         $this->dealPipelineId = Pipeline::query()->where('is_default', true)->value('id')
             ?? Pipeline::query()->value('id');
         $this->updatedDealPipelineId($this->dealPipelineId);
@@ -90,6 +102,14 @@ class Show extends Component
     {
         $pipeline = Pipeline::query()->with('stages')->find($value);
         $this->dealStageId = $pipeline?->firstStage()?->id;
+    }
+
+    public function updatedDealOfferingId($value): void
+    {
+        $offering = Offering::query()->find($value);
+        if ($offering && ($this->dealAmount === null || $this->dealAmount === '')) {
+            $this->dealAmount = $offering->default_amount !== null ? (string) $offering->default_amount : null;
+        }
     }
 
     public function closeCrmModal(): void
@@ -134,6 +154,7 @@ class Show extends Component
         $data = $this->validate([
             'dealTitle' => ['required', 'string', 'max:255'],
             'dealAmount' => ['nullable', 'numeric'],
+            'dealOfferingId' => ['nullable', 'integer', 'exists:offerings,id'],
             'dealPipelineId' => ['required', 'integer', 'exists:pipelines,id'],
             'dealStageId' => ['required', 'integer', 'exists:stages,id'],
         ], [
@@ -146,6 +167,7 @@ class Show extends Component
             'person_id' => $this->person->id,
             'pipeline_id' => $data['dealPipelineId'],
             'stage_id' => $data['dealStageId'],
+            'offering_id' => $data['dealOfferingId'] ?: null,
             'owner_id' => auth()->id(),
             'title' => $data['dealTitle'],
             'amount' => $data['dealAmount'],
@@ -155,6 +177,7 @@ class Show extends Component
         $this->tab = 'pipeline';
         $this->closeCrmModal();
         $this->reload();
+        $this->dispatch('deal-saved');
         $this->dispatch('toast', message: 'Oportunidad creada en el pipeline.');
     }
 
@@ -202,6 +225,10 @@ class Show extends Component
             'featuredDeal' => $openDeals->first() ?? $deals->first(),
             'pipelines' => $pipelines,
             'dealStages' => $pipelines->firstWhere('id', $this->dealPipelineId)?->stages ?? collect(),
+            'offerings' => $this->crmModal === 'deal'
+                ? Offering::query()->orderBy('name')->get(['id', 'name'])
+                : collect(),
+            'knownLabels' => $this->editingPerson ? Person::knownLabels() : [],
         ]);
     }
 
@@ -236,6 +263,7 @@ class Show extends Component
                     'meeting' => 'Reunión',
                     'note' => 'Nota',
                     'task' => 'Tarea',
+                    'pipeline' => 'Pipeline',
                     default => $activity->channel?->name ?: ($activity->type ?: 'Actividad'),
                 },
                 'tone' => match ($type) {
@@ -243,9 +271,12 @@ class Show extends Component
                     'call' => 'call',
                     'meeting' => 'meeting',
                     'note' => 'note',
+                    'pipeline' => 'pipeline',
                     default => 'task',
                 },
-                'href' => null,
+                'href' => $activity->deal_id
+                    ? route('contactos.show', ['person' => $this->person, 'tab' => 'pipeline'])
+                    : null,
             ];
         });
 
@@ -280,6 +311,13 @@ class Show extends Component
             ))
             ->sortByDesc(fn (array $item) => $item['at']->getTimestamp())
             ->values();
+    }
+
+    private function normalizeTab(string $tab): string
+    {
+        return in_array($tab, ['historial', 'pipeline', 'notas', 'documentos', 'informacion'], true)
+            ? $tab
+            : 'historial';
     }
 
     private function reload(): void

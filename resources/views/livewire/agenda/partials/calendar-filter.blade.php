@@ -1,19 +1,20 @@
 <div class="flex flex-wrap items-center gap-2">
-    <button type="button" wire:click="$set('calendarId', 'all')"
-            class="rounded-full px-3 py-1 text-sm {{ $calendarId === 'all' ? 'bg-navy text-white' : 'border border-slate-200 bg-white text-slate-600' }}">
-        Todos los calendarios
-    </button>
-    @foreach ($calendars as $calendar)
-        @php $selected = (string) $calendarId === (string) $calendar->id; @endphp
-        <button type="button" wire:click="$set('calendarId', '{{ $calendar->id }}')"
-                class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm {{ $selected ? 'border-transparent text-white' : 'border-slate-200 bg-white text-slate-700' }}"
-                @if ($selected) style="background: {{ $calendar->swatch() }}" @endif>
-            <span class="h-2.5 w-2.5 rounded-full {{ $selected ? 'bg-white' : '' }}" @unless ($selected) style="background: {{ $calendar->swatch() }}" @endunless></span>
-            {{ $calendar->name }}
+    <div class="segmented no-scrollbar" role="group" aria-label="Calendario">
+        <button type="button" wire:click="$set('calendarId', 'all')"
+                class="segmented-item {{ $calendarId === 'all' ? 'is-active' : '' }}" aria-pressed="{{ $calendarId === 'all' ? 'true' : 'false' }}">
+            Todos los calendarios
         </button>
-    @endforeach
-    <button type="button" wire:click="$dispatch('open-calendar')"
-            class="rounded-full border border-dashed border-slate-300 px-3 py-1 text-sm text-teal-700">
+        @foreach ($calendars as $calendar)
+            @php $selected = (string) $calendarId === (string) $calendar->id; @endphp
+            <button type="button" wire:key="calendar-tab-{{ $calendar->id }}" wire:click="$set('calendarId', '{{ $calendar->id }}')"
+                    class="segmented-item {{ $selected ? 'is-active' : '' }}" aria-pressed="{{ $selected ? 'true' : 'false' }}">
+                <span class="h-2.5 w-2.5 rounded-full" style="background: {{ $calendar->swatch() }}"></span>
+                {{ $calendar->name }}
+            </button>
+        @endforeach
+    </div>
+    <button type="button" wire:click="$dispatch('open-calendar')" class="filter-clear">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
         Nuevo calendario
     </button>
 </div>

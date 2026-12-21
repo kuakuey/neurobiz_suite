@@ -60,12 +60,15 @@ class Index extends Component
     }
 
     #[On('person-saved')]
-    public function onPersonSaved(int $id): void
+    #[On('deal-saved')]
+    public function onPersonSaved(?int $id = null): void
     {
-        $this->q = '';
-        $this->filtro = '';
-        $this->etiqueta = '';
-        $this->canal = '';
+        $this->clearFilters();
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('q', 'filtro', 'etiqueta', 'canal');
         $this->resetPage();
     }
 
@@ -73,9 +76,7 @@ class Index extends Component
     {
         $this->guardFilter();
 
-        $user = auth()->user();
-        $canViewUnassigned = (bool) $user?->canViewUnassignedLeads();
-        $visible = $this->visiblePeople($user);
+        $visible = $this->visiblePeople(auth()->user());
 
         $people = (clone $visible)
             ->with([
@@ -87,14 +88,7 @@ class Index extends Component
                     ->where('is_done', false)
                     ->whereHas('channel', fn ($channel) => $channel->where('name', 'WhatsApp')),
             ])
-            ->when($this->filtro === 'sin-asignar', fn ($query) => $query->whereNull('owner_id'))
-            ->when($this->filtro === 'clientes', fn ($query) => $query->where(function (Builder $inner) {
-                $inner->whereHas('deals', fn ($deals) => $deals->where('status', 'won'))
-                    ->orWhere('profile->contact_type', 'customer');
-            }))
-            ->when($this->filtro === 'seguimiento', fn ($query) => $query->whereHas('deals', fn ($deals) => $deals->where('status', 'open')))
-            ->when($this->filtro === 'leads', fn ($query) => $query
-                ->whereDoesntHave('deals', fn ($deals) => $deals->whereIn('status', ['won', 'open'])))
+            ->when(isset(self::TYPE_FILTERS[$this->filtro]), fn ($query) => $this->ofType($query, self::TYPE_FILTERS[$this->filtro]))
             ->when($this->etiqueta !== '', fn ($query) => $query->whereJsonContains('profile->labels', $this->etiqueta))
             ->when($this->canal !== '', function ($query) {
                 $variants = array_values(array_unique([
@@ -127,22 +121,14 @@ class Index extends Component
 
         return view('livewire.people.index', [
             'people' => $people,
-            'canViewUnassigned' => $canViewUnassigned,
             'stats' => [
                 'total' => (clone $visible)->count(),
-                'clientes' => (clone $visible)->where(function (Builder $query) {
-                    $query->whereHas('deals', fn ($deals) => $deals->where('status', 'won'))
-                        ->orWhere('profile->contact_type', 'customer');
-                })->count(),
-                'seguimiento' => (clone $visible)->whereHas('deals', fn ($deals) => $deals->where('status', 'open'))->count(),
-                'leads' => (clone $visible)->whereDoesntHave('deals', fn ($deals) => $deals->whereIn('status', ['won', 'open']))->count(),
+                'leads' => $this->ofType(clone $visible, 'lead')->count(),
+                'seguimiento' => $this->ofType(clone $visible, 'seguimiento')->count(),
+                'prospectos' => $this->ofType(clone $visible, 'prospecto')->count(),
+                'clientes' => $this->ofType(clone $visible, 'cliente')->count(),
             ],
-            'etiquetas' => $profiles
-                ->flatMap(fn ($profile) => is_array($profile) && is_array($profile['labels'] ?? null) ? $profile['labels'] : [])
-                ->filter(fn ($label) => is_string($label) && $label !== '')
-                ->unique()
-                ->sort()
-                ->values(),
+            'etiquetas' => Person::knownLabels(clone $visible),
             'canales' => (clone $visible)->pluck('source')
                 ->merge($profiles->map(fn ($profile) => is_array($profile) ? ($profile['channel'] ?? null) : null))
                 ->filter(fn ($channel) => is_string($channel) && $channel !== '')
@@ -151,6 +137,28 @@ class Index extends Component
                 ->sort()
                 ->values(),
         ]);
+    }
+
+    private const TYPE_FILTERS = [
+        'leads' => 'lead',
+        'seguimiento' => 'seguimiento',
+        'prospectos' => 'prospecto',
+        'clientes' => 'cliente',
+    ];
+
+    private function ofType(Builder $query, string $type): Builder
+    {
+        $query->where(function (Builder $inner) use ($type) {
+            $inner->where('profile->contact_type', $type);
+            if ($type === 'cliente') {
+                $inner->orWhere('profile->contact_type', 'customer');
+            }
+            if ($type === 'lead') {
+                $inner->orWhereNull('profile->contact_type');
+            }
+        });
+
+        return $query;
     }
 
     private function visiblePeople(?User $user): Builder
@@ -163,13 +171,9 @@ class Index extends Component
 
     private function guardFilter(): void
     {
-        $allowed = ['', 'clientes', 'seguimiento', 'leads', 'sin-asignar'];
+        $allowed = ['', 'leads', 'seguimiento', 'prospectos', 'clientes'];
         if (! in_array($this->filtro, $allowed, true)) {
             $this->filtro = '';
-        }
-
-        if ($this->filtro === 'sin-asignar' && ! auth()->user()?->canViewUnassignedLeads()) {
-            abort(403, 'No tienes permiso para ver leads sin asignar.');
         }
 
         if (! in_array($this->vista, ['grid', 'list'], true)) {

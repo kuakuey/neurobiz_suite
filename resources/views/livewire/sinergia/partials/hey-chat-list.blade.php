@@ -10,16 +10,20 @@
         </button>
     </div>
 
-    <div class="flex shrink-0 flex-wrap gap-1.5 border-b border-slate-100 px-3 py-2">
-        @foreach (['todos' => 'Todos', 'abiertos' => 'Abiertos', 'completados' => 'Completados'] as $key => $label)
-            <button
-                type="button"
-                wire:click="setFilter('{{ $key }}')"
-                class="rounded-full px-2.5 py-1 text-xs {{ ($filter ?? 'abiertos') === $key ? 'bg-navy text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}"
-            >
-                {{ $label }}
-            </button>
-        @endforeach
+    <div class="shrink-0 border-b border-slate-100 px-3 py-2">
+        <div class="segmented no-scrollbar" role="group" aria-label="Chats">
+            @foreach (['todos' => 'Todos', 'abiertos' => 'Abiertos', 'completados' => 'Completados'] as $key => $label)
+                @php $current = ($filter ?? 'abiertos') === $key; @endphp
+                <button
+                    type="button"
+                    wire:click="setFilter('{{ $key }}')"
+                    class="segmented-item flex-1 !px-2 !text-xs {{ $current ? 'is-active' : '' }}"
+                    aria-pressed="{{ $current ? 'true' : 'false' }}"
+                >
+                    {{ $label }}
+                </button>
+            @endforeach
+        </div>
     </div>
 
     <ul class="min-h-0 flex-1 overflow-y-auto overscroll-contain">

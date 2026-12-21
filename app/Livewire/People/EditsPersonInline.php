@@ -56,7 +56,7 @@ trait EditsPersonInline
         $this->editCity = (string) ($profile['city'] ?? '');
         $this->editCountry = (string) ($profile['country'] ?? '');
         $this->editCompany = (string) ($profile['company_name'] ?? '');
-        $this->editContactType = (string) ($profile['contact_type'] ?? '');
+        $this->editContactType = $person->contactType();
         $this->editLabels = implode(', ', $person->labels());
         $this->editNotes = $person->notes ?? '';
         $this->resetErrorBag();

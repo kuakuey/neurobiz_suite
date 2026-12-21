@@ -9,6 +9,7 @@ export default {
         './resources/**/*.blade.php',
         './resources/**/*.js',
         './app/Livewire/**/*.php',
+        './app/Support/**/*.php',
     ],
     theme: {
         extend: {

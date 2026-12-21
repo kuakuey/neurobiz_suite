@@ -37,6 +37,7 @@
         'meeting' => 'bg-sky-500',
         'note' => 'bg-amber-500',
         'system' => 'bg-teal-500',
+        'pipeline' => 'bg-violet-500',
         'task' => 'bg-slate-400',
     ];
     $facts = [
@@ -54,17 +55,13 @@
         'Correo' => $person->email ?: '—',
         'Fuente' => $sources[$person->source] ?? $person->sourceLabel(),
         'Gestor' => $person->owner?->name ?: 'Sin gestor',
-        'Tipo' => match ($contactType) {
-            'lead' => 'Lead',
-            'customer' => 'Cliente',
-            default => $contactType ?: 'Sin indicar',
-        },
+        'Tipo' => $person->contactTypeLabel(),
         'Empresa' => $person->profileText('company_name') ?: ($person->primaryOrganization()?->name ?: '—'),
         'Ciudad' => $person->city ?: '—',
         'País' => $person->country ?: '—',
         'Canal' => $person->profileText('channel') ?: '—',
         'Bandeja' => $person->profileText('inbox_name') ?: '—',
-        'Etiquetas' => $person->labels() ? implode(', ', $person->labels()) : '—',
+        'Etiqueta' => $person->labels() ? implode(', ', $person->labels()) : '—',
     ];
 @endphp
 
@@ -97,7 +94,10 @@
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <h1 class="truncate text-lg font-semibold text-navy" title="{{ $person->name }}">{{ $person->name }}</h1>
-                    <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $status === 'Cliente' ? 'bg-emerald-100 text-emerald-800' : 'bg-violet-100 text-violet-800' }}">{{ $status }}</span>
+                    @foreach ($person->labels() as $label)
+                        <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">{{ $label }}</span>
+                    @endforeach
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ ['Lead' => 'bg-slate-100 text-slate-600', 'En seguimiento' => 'bg-amber-100 text-amber-800', 'Prospecto' => 'bg-violet-100 text-violet-800', 'Cliente' => 'bg-emerald-100 text-emerald-800'][$status] ?? 'bg-violet-100 text-violet-800' }}">{{ $status }}</span>
                 </div>
                 <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
                     <span class="inline-flex items-center gap-1.5">
@@ -140,15 +140,9 @@
     <div class="flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
             {{-- Historial / pestañas --}}
             <section class="flex min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-violet-100/80 bg-white lg:min-h-0">
-                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-violet-50 px-2">
-                    <div class="flex min-w-0 overflow-x-auto">
-                        @foreach ($tabs as $key => $label)
-                            <button
-                                type="button"
-                                wire:click="$set('tab', '{{ $key }}')"
-                                class="shrink-0 border-b-2 px-3 py-2.5 text-sm {{ $tab === $key ? 'border-violet-600 font-medium text-violet-700' : 'border-transparent text-slate-400 hover:text-slate-700' }}"
-                            >{{ $label }}</button>
-                        @endforeach
+                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-violet-50 p-2">
+                    <div class="min-w-0">
+                        <x-segmented model="tab" :value="$tab" :options="$tabs" label="Sección de la ficha" />
                     </div>
                     @if ($tab === 'historial')
                         <select wire:model.live="historyRange" aria-label="Periodo del historial" class="my-1.5 mr-1 shrink-0 !w-auto !py-1 !pr-7 !text-xs">
@@ -156,6 +150,8 @@
                             <option value="6m">6 meses</option>
                             <option value="all">Todo</option>
                         </select>
+                    @elseif ($tab === 'pipeline' && $canEdit)
+                        <button type="button" wire:click="openDealModal" class="my-1.5 mr-1 shrink-0 text-xs font-medium text-violet-700 hover:underline">Crear</button>
                     @endif
                 </div>
 
@@ -189,20 +185,72 @@
                             @endforelse
                         </ol>
                     @elseif ($tab === 'pipeline')
-                        <div class="mb-3 flex items-center justify-between gap-2">
-                            <h2 class="text-sm font-semibold text-navy">Oportunidades</h2>
-                            <a href="{{ route('deals.create', ['person_id' => $person->id]) }}" class="text-xs font-medium text-violet-700 hover:underline" wire:navigate>Crear</a>
+                        <div class="mb-4">
+                            <h2 class="text-sm font-semibold text-navy">Pipeline</h2>
+                            <p class="text-xs text-slate-400">Oportunidades de este contacto.</p>
                         </div>
-                        <ul class="divide-y divide-violet-50 text-sm">
+                        <ol>
                             @forelse ($person->deals->sortByDesc('updated_at') as $deal)
-                                <li class="flex items-center justify-between gap-3 py-2.5 first:pt-0">
-                                    <a href="{{ route('deals.show', $deal) }}" class="min-w-0 truncate font-medium text-navy hover:text-violet-700" wire:navigate>{{ $deal->title }}</a>
-                                    <span class="shrink-0 text-xs text-slate-400">{{ $deal->stage?->name ?: 'Sin etapa' }} · {{ $dealStatus($deal) }}</span>
+                                @php
+                                    $dealTone = match ($deal->status) {
+                                        'won' => 'bg-emerald-500',
+                                        'lost' => 'bg-rose-500',
+                                        default => 'bg-violet-500',
+                                    };
+                                    $dealBody = collect([
+                                        $deal->offering?->name,
+                                        $deal->amount ? '$'.number_format((float) $deal->amount, 0) : null,
+                                    ])->filter()->implode(' · ');
+                                @endphp
+                                <li class="relative border-l border-violet-100 pb-5 pl-5 last:pb-0">
+                                    <span class="absolute -left-[4px] top-1.5 h-2 w-2 rounded-full {{ $dealTone }}" aria-hidden="true"></span>
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <a href="{{ $deal->crmUrl() }}" class="text-sm font-medium text-navy hover:text-violet-700" wire:navigate>{{ $deal->title }}</a>
+                                            @if ($dealBody)
+                                                <p class="mt-0.5 text-sm text-slate-500">{{ $dealBody }}</p>
+                                            @endif
+                                            <p class="mt-1 text-[11px] text-slate-400">{{ $deal->stage?->name ?: 'Sin etapa' }} · {{ $dealStatus($deal) }}</p>
+                                        </div>
+                                        <time class="shrink-0 text-xs text-slate-400">{{ $whenLabel($deal->updated_at) }}</time>
+                                    </div>
                                 </li>
                             @empty
-                                <li class="text-sm text-slate-400">Sin oportunidades.</li>
+                                <li class="text-sm text-slate-400">Sin oportunidades en este contacto.</li>
                             @endforelse
-                        </ul>
+                        </ol>
+                        @php
+                            $stageHistory = $person->activities
+                                ->where('type', 'pipeline')
+                                ->sortByDesc('created_at');
+                        @endphp
+                        <div class="mt-8">
+                            <h2 class="text-sm font-semibold text-navy">Historial de etapas</h2>
+                            <p class="mb-4 text-xs text-slate-400">Cada movimiento queda registrado aquí.</p>
+                            <ol>
+                                @forelse ($stageHistory as $item)
+                                    <li class="relative border-l border-violet-100 pb-5 pl-5 last:pb-0">
+                                        <span class="absolute -left-[4px] top-1.5 h-2 w-2 rounded-full bg-violet-500" aria-hidden="true"></span>
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                @if ($item->deal_id)
+                                                    <a href="{{ route('contactos.show', ['person' => $person, 'tab' => 'pipeline']) }}" class="text-sm font-medium text-navy hover:text-violet-700" wire:navigate>{{ $item->title }}</a>
+                                                @else
+                                                    <p class="text-sm font-medium text-navy">{{ $item->title }}</p>
+                                                @endif
+                                                @if ($item->body)
+                                                    <p class="mt-0.5 text-sm text-slate-500">{{ $item->body }}</p>
+                                                @endif
+                                                <p class="mt-1 text-[11px] text-slate-400">{{ $item->user?->name ?: 'Sistema' }}</p>
+                                            </div>
+                                            <time class="shrink-0 text-xs text-slate-400">{{ $whenLabel($item->created_at) }}</time>
+                                        </div>
+                                    </li>
+                                @empty
+                                    <li class="text-sm text-slate-400">Aún no hay cambios de etapa.</li>
+                                @endforelse
+                            </ol>
+                        </div>
                     @elseif ($tab === 'notas')
                         @if ($person->notes)
                             <p class="whitespace-pre-line text-sm leading-relaxed text-slate-600">{{ $person->notes }}</p>
@@ -263,9 +311,9 @@
                                 <label class="min-w-0 space-y-1">
                                     <span class="block text-[11px] text-slate-400">Tipo</span>
                                     <select wire:model="editContactType" class="w-full !pr-8">
-                                        <option value="">Sin indicar</option>
-                                        <option value="lead">Lead</option>
-                                        <option value="customer">Cliente</option>
+                                        @foreach (\App\Models\Person::CONTACT_TYPES as $value => $label)
+                                            <option value="{{ $value }}">{{ $label }}</option>
+                                        @endforeach
                                     </select>
                                 </label>
                                 <label class="min-w-0 space-y-1">
@@ -289,8 +337,13 @@
                                     <input type="text" wire:model="editInbox" class="w-full">
                                 </label>
                                 <label class="min-w-0 space-y-1 sm:col-span-2">
-                                    <span class="block text-[11px] text-slate-400">Etiquetas</span>
-                                    <input type="text" wire:model="editLabels" class="w-full" placeholder="bot_activado, interesado">
+                                    <span class="block text-[11px] text-slate-400">Etiqueta <span class="font-normal">· opcional</span></span>
+                                    <input type="text" wire:model="editLabels" list="contact-labels" class="w-full" placeholder="Cliente, VIP, interesado…">
+                                    <datalist id="contact-labels">
+                                        @foreach ($knownLabels as $knownLabel)
+                                            <option value="{{ $knownLabel }}"></option>
+                                        @endforeach
+                                    </datalist>
                                 </label>
                                 <label class="min-w-0 space-y-1 sm:col-span-2">
                                     <span class="block text-[11px] text-slate-400">Notas</span>
@@ -378,7 +431,7 @@
                         </div>
                     </div>
                     @if ($featuredDeal)
-                        <a href="{{ route('deals.show', $featuredDeal) }}" class="mt-3 flex items-center justify-between gap-2 border-t border-violet-50 pt-3" wire:navigate>
+                        <a href="{{ $featuredDeal->crmUrl() }}" class="mt-3 flex items-center justify-between gap-2 border-t border-violet-50 pt-3" wire:navigate>
                             <span class="min-w-0">
                                 <span class="block truncate text-sm font-medium text-navy">{{ $featuredDeal->title }}</span>
                                 <span class="text-xs text-slate-400">{{ $featuredDeal->amount ? '$'.number_format((float) $featuredDeal->amount, 2) : 'Sin monto' }} · {{ $dealStatus($featuredDeal) }}</span>
@@ -484,6 +537,16 @@
                         @error('dealStageId') <span class="field-error block">{{ $message }}</span> @enderror
                     </label>
                 </div>
+                <label class="block">
+                    <span class="field-label">Producto <span class="font-normal text-slate-400">· opcional</span></span>
+                    <select wire:model.live="dealOfferingId" class="mt-1 w-full !pr-8">
+                        <option value="">Sin producto</option>
+                        @foreach ($offerings as $offering)
+                            <option value="{{ $offering->id }}">{{ $offering->name }}</option>
+                        @endforeach
+                    </select>
+                    @error('dealOfferingId') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
                 <label class="block">
                     <span class="field-label">Monto <span class="font-normal text-slate-400">· opcional</span></span>
                     <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">

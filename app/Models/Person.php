@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\PhoneNormalizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,11 +41,109 @@ class Person extends Model
         ];
     }
 
+    /** Tipos de contacto, en el orden en que avanza un contacto. */
+    public const CONTACT_TYPES = [
+        'lead' => 'Lead',
+        'seguimiento' => 'En seguimiento',
+        'prospecto' => 'Prospecto',
+        'cliente' => 'Cliente',
+    ];
+
     protected static function booted(): void
     {
         static::saving(function (Person $person) {
             $person->normalizeIdentity();
         });
+
+        static::creating(function (Person $person) {
+            $profile = $person->profile ?? [];
+            $profile['contact_type'] = static::normalizeContactType($profile['contact_type'] ?? null) ?? 'lead';
+            $person->profile = $profile;
+        });
+    }
+
+    public static function normalizeContactType(mixed $type): ?string
+    {
+        $type = is_string($type) ? mb_strtolower(trim($type)) : '';
+        $type = $type === 'customer' ? 'cliente' : $type;
+
+        return array_key_exists($type, self::CONTACT_TYPES) ? $type : null;
+    }
+
+    public function contactType(): string
+    {
+        return static::normalizeContactType($this->profile['contact_type'] ?? null) ?? 'lead';
+    }
+
+    public function contactTypeLabel(): string
+    {
+        return self::CONTACT_TYPES[$this->contactType()];
+    }
+
+    /**
+     * Guarda el tipo que corresponde a sus oportunidades. Solo avanza en el
+     * orden Lead, En seguimiento, Prospecto, Cliente; nunca retrocede solo.
+     */
+    public function syncContactType(): void
+    {
+        $derived = $this->derivedContactType();
+        $current = $this->contactType();
+
+        if ($derived === null || $derived === $current) {
+            return;
+        }
+
+        $order = array_keys(self::CONTACT_TYPES);
+        if (array_search($derived, $order, true) < array_search($current, $order, true)) {
+            return;
+        }
+
+        $profile = $this->profile ?? [];
+        $profile['contact_type'] = $derived;
+        $this->forceFill(['profile' => $profile])->saveQuietly();
+    }
+
+    /**
+     * Tipo según la oportunidad más avanzada: ganada es Cliente, en la etapa
+     * de entrada es Lead, en la etapa siguiente es En seguimiento y más
+     * adelante es Prospecto. Devuelve null si no hay una oportunidad abierta o ganada.
+     */
+    public function derivedContactType(): ?string
+    {
+        $deals = $this->deals()->with('stage')->get();
+
+        if ($deals->contains(fn (Deal $deal) => $deal->status === 'won')) {
+            return 'cliente';
+        }
+
+        $rank = ['lead' => 0, 'seguimiento' => 1, 'prospecto' => 2];
+        $best = null;
+
+        foreach ($deals->where('status', 'open') as $deal) {
+            $stage = $deal->stage;
+            if (! $stage || $stage->is_lost) {
+                continue;
+            }
+
+            if ($stage->isEntry()) {
+                $type = 'lead';
+            } else {
+                $next = Stage::query()
+                    ->where('pipeline_id', $stage->pipeline_id)
+                    ->where('is_won', false)
+                    ->where('is_lost', false)
+                    ->where('position', '>', 0)
+                    ->where('slug', '!=', 'lead')
+                    ->min('position');
+                $type = (int) $stage->position === (int) $next ? 'seguimiento' : 'prospecto';
+            }
+
+            if ($best === null || $rank[$type] > $rank[$best]) {
+                $best = $type;
+            }
+        }
+
+        return $best;
     }
 
     public function normalizeIdentity(): void
@@ -201,20 +300,7 @@ class Person extends Model
 
     public function crmStatusLabel(): string
     {
-        $deals = $this->relationLoaded('deals')
-            ? $this->deals
-            : $this->deals()->with('stage')->latest()->get();
-
-        if ($deals->contains(fn (Deal $deal) => $deal->status === 'won')) {
-            return 'Cliente';
-        }
-
-        $open = $deals->firstWhere('status', 'open');
-        if ($open) {
-            return $open->stage?->name ?: 'En seguimiento';
-        }
-
-        return 'Lead';
+        return $this->contactTypeLabel();
     }
 
     public function latestDeal(): ?Deal
@@ -254,6 +340,23 @@ class Person extends Model
         }
 
         return array_values(array_filter($labels, fn (mixed $label) => is_string($label) && $label !== ''));
+    }
+
+    /**
+     * @param  Builder<covariant Person>|null  $scope
+     * @return list<string>
+     */
+    public static function knownLabels(?Builder $scope = null): array
+    {
+        $profiles = ($scope ?? static::query())->pluck('profile');
+
+        return $profiles
+            ->flatMap(fn ($profile) => is_array($profile) && is_array($profile['labels'] ?? null) ? $profile['labels'] : [])
+            ->filter(fn ($label) => is_string($label) && $label !== '')
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
     }
 
     protected function city(): Attribute

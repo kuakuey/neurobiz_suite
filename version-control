@@ -1,4 +1,4 @@
-2.12.2
+6.0.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,15 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 6.0.0 — En WhatsApp, los botones de agregar al historial y crear en pipeline solo salen cuando el chat ya está guardado como contacto.
+- 5.0.0 — Se quita la pestaña Leads sin asignar de Contactos.
+- 4.3.0 — Cada contacto tiene un tipo que sale en su tarjeta: empieza como Lead y avanza a En seguimiento, Prospecto y Cliente según el pipeline. Las pestañas de Contactos siguen ese orden.
+- 4.2.0 — El mismo selector de pestañas en toda la web y NeuroPass rediseñado: pestañas de estado, barra de filtros con botón Limpiar, tarjetas ordenadas e íconos de herramientas con su color.
+- 4.1.0 — Nuevo diseño de Pipeline y Contactos: barra de filtros con botón Limpiar, pestañas de estado y de pipeline, y tarjetas renovadas.
+- 4.0.0 — Se elimina la página de empresas (/organizations).
+- 3.2.1 — Se quita el botón Nueva oportunidad del pipeline.
+- 3.2.0 — En Contactos, la categoría es una etiqueta y se muestra en la tarjeta.
+- 3.1.0 — Se quita el filtro de estados del pipeline y al crear una oportunidad se puede elegir un producto, de forma opcional.
 - 1.0.0 — Inicio del control de versiones.
 - 1.1.0 — Actualización automática cada minuto en todas las pantallas de consulta; el chat Hey! abierto sigue cada segundo.
 - 1.1.1 — El calendario, la lista de reuniones y eventos se actualizan al instante al crear, editar o cancelar una reunión.
@@ -63,3 +72,10 @@ Historial
 - 2.12.0 — NeuroPass abre el alta y la edición en un modal; la actividad reciente ocupa todo el alto y hay botón de eliminar.
 - 2.12.1 — Contactos vuelve a consultar al entrar, para mostrar un contacto recién guardado desde WhatsApp.
 - 2.12.2 — En la vista de lista de Contactos, el estado queda centrado en la fila.
+- 3.0.1 — En el pipeline se oculta la barra al desplazarse en horizontal.
+- 3.0.0 — Crear un pipeline desde WhatsApp se queda en el chat; se elimina la ficha deals/{id}.
+- 2.15.1 — Al pulsar el nombre de una oportunidad se abre el Pipeline en la ficha del contacto.
+- 2.15.0 — Cada cambio de etapa queda en el historial; B2B/B2C va en los filtros y se quita el filtro de clientes.
+- 2.14.0 — En el pipeline, las oportunidades se arrastran en tiempo real de una etapa a otra.
+- 2.13.1 — En la ficha del contacto, Pipeline usa el mismo diseño de línea de tiempo que Historial.
+- 2.13.0 — El pipeline se alinea con Contactos: cada contacto abre un Lead, el estado se comparte y el tablero muestra ganadas y perdidas.

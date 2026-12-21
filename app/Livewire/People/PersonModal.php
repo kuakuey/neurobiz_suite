@@ -48,6 +48,7 @@ class PersonModal extends Component
     public function open(): void
     {
         $this->reset('name', 'phone_raw', 'email', 'organization_id', 'notes', 'channel', 'inbox_name', 'city', 'country', 'company_name', 'contact_type', 'labels');
+        $this->contact_type = 'lead';
         $this->source = 'manual';
         $this->org_role = 'decisor';
         $this->owner_id = auth()->id();
@@ -114,6 +115,7 @@ class PersonModal extends Component
         return view('livewire.people.person-modal', [
             'users' => $this->open ? User::query()->orderBy('name')->get(['id', 'name']) : collect(),
             'organizations' => $this->open ? Organization::query()->orderBy('name')->get(['id', 'name']) : collect(),
+            'knownLabels' => $this->open ? Person::knownLabels() : [],
         ]);
     }
 }

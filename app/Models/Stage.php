@@ -38,4 +38,9 @@ class Stage extends Model
     {
         return $this->hasMany(Deal::class);
     }
+
+    public function isEntry(): bool
+    {
+        return ! $this->is_won && ! $this->is_lost && ((int) $this->position === 0 || $this->slug === 'lead');
+    }
 }

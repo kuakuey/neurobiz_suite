@@ -5,13 +5,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <div class="flex flex-wrap gap-2">
-        @foreach (['proyectos' => 'Mis proyectos', 'hechas' => 'Hechas'] as $key => $label)
-            <button type="button" wire:click="$set('filter', '{{ $key }}')" class="chip {{ $filter === $key ? 'is-active' : '' }}">
-                {{ $label }}
-            </button>
-        @endforeach
-    </div>
+    <x-segmented model="filter" :value="$filter" label="Vista de tareas" :options="['proyectos' => 'Mis proyectos', 'hechas' => 'Hechas']" />
 
     @if ($showProjectForm)
         @teleport('body')

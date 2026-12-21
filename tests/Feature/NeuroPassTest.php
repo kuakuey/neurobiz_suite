@@ -188,6 +188,10 @@ class NeuroPassTest extends TestCase
             ->set('categoria', '')
             ->set('estado', 'inactivo')
             ->assertSee('Meta Ads Pro')
-            ->assertDontSee('ChatGPT Equipo');
+            ->assertDontSee('ChatGPT Equipo')
+            ->call('clearFilters')
+            ->assertSet('estado', '')
+            ->assertSee('ChatGPT Equipo')
+            ->assertSee('Meta Ads Pro');
     }
 }

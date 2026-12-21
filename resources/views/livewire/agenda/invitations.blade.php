@@ -3,11 +3,7 @@
 
     <x-page-header title="Invitaciones" subtitle="Reuniones a las que te invitaron y las que enviaste." />
 
-    <div class="flex flex-wrap gap-2">
-        @foreach (['received' => 'Recibidas', 'sent' => 'Enviadas'] as $key => $label)
-            <button type="button" wire:click="$set('tab', '{{ $key }}')" class="chip {{ $tab === $key ? 'is-active' : '' }}">{{ $label }}</button>
-        @endforeach
-    </div>
+    <x-segmented model="tab" :value="$tab" label="Tipo de invitación" :options="['received' => 'Recibidas', 'sent' => 'Enviadas']" />
 
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <ul class="divide-y divide-slate-100">

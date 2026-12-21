@@ -43,7 +43,7 @@
         <h3 class="mb-3 font-semibold">Estancados +7 días</h3>
         <ul class="space-y-2 text-sm">
             @forelse ($staleDeals as $deal)
-                <li><a class="text-teal-800 hover:underline" href="{{ route('deals.show', $deal) }}" wire:navigate>{{ $deal->title }}</a> · {{ $deal->stage?->name }} · {{ $deal->owner?->name }}</li>
+                <li><a class="text-teal-800 hover:underline" href="{{ $deal->crmUrl() }}" wire:navigate>{{ $deal->title }}</a> · {{ $deal->stage?->name }} · {{ $deal->owner?->name }}</li>
             @empty
                 <li class="text-slate-500">Ningún deal estancado.</li>
             @endforelse

@@ -7,11 +7,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <div class="flex flex-wrap gap-2">
-        @foreach (['upcoming' => 'Próximos', 'past' => 'Pasados'] as $key => $label)
-            <button type="button" wire:click="$set('filter', '{{ $key }}')" class="chip {{ $filter === $key ? 'is-active' : '' }}">{{ $label }}</button>
-        @endforeach
-    </div>
+    <x-segmented model="filter" :value="$filter" label="Fecha" :options="['upcoming' => 'Próximos', 'past' => 'Pasados']" />
 
     <ul class="space-y-3">
         @forelse ($events as $event)

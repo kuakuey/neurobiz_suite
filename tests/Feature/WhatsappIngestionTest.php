@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
-use App\Livewire\People\Index;
 use App\Models\Activity;
 use App\Models\Channel;
 use App\Models\Organization;
@@ -13,7 +12,6 @@ use App\Services\WhatsappIngestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class WhatsappIngestionTest extends TestCase
@@ -61,10 +59,8 @@ class WhatsappIngestionTest extends TestCase
             ->assertOk()
             ->assertSee('Ana Ruiz')
             ->assertSee('WhatsApp')
-            ->assertSee('Responder mensaje entrante')
-            ->assertSee('Sin gestor')
-            ->assertSee('Por responder')
-            ->assertSee('Leads sin asignar');
+            ->assertSee('Pendiente')
+            ->assertDontSee('Leads sin asignar');
     }
 
     public function test_same_number_in_other_formats_does_not_duplicate_the_contact(): void
@@ -141,7 +137,7 @@ class WhatsappIngestionTest extends TestCase
         $this->assertSame(2, Activity::query()->where('person_id', $person->id)->whereNull('external_ref')->count());
     }
 
-    public function test_unassigned_filter_is_visible_to_colaborador(): void
+    public function test_unassigned_contacts_are_visible_to_colaborador_only(): void
     {
         $service = app(WhatsappIngestionService::class);
         $service->ingest([
@@ -157,24 +153,12 @@ class WhatsappIngestionTest extends TestCase
         $this->actingAs($equipo)
             ->get(route('contactos.index'))
             ->assertOk()
-            ->assertDontSee('Leads sin asignar');
-
-        Livewire::actingAs($equipo)
-            ->test(Index::class)
-            ->set('filtro', 'sin-asignar')
-            ->assertForbidden();
+            ->assertDontSee('Lead libre');
 
         $this->actingAs($colaborador)
             ->get(route('contactos.index'))
             ->assertOk()
-            ->assertSee('Leads sin asignar');
-
-        Livewire::actingAs($colaborador)
-            ->test(Index::class)
-            ->set('filtro', 'sin-asignar')
-            ->assertSee('Lead libre')
-            ->assertSee('Ver ficha')
-            ->assertDontSee('Asignar');
+            ->assertSee('Lead libre');
     }
 
     public function test_contact_timeline_shows_whatsapp_message_and_manual_opportunity_link(): void
@@ -192,8 +176,7 @@ class WhatsappIngestionTest extends TestCase
             ->assertOk()
             ->assertSee('WhatsApp')
             ->assertSee('Hola, quiero información')
-            ->assertSee('Crear oportunidad')
-            ->assertSee(route('deals.create', ['person_id' => $result['person']->id]), false);
+            ->assertSee('Pipeline');
 
         $this->actingAs($gestor)
             ->get(route('deals.create', ['person_id' => $result['person']->id]))
@@ -257,7 +240,7 @@ class WhatsappIngestionTest extends TestCase
 
         $response = $this->actingAs($viewer)->get(route('contactos.index'));
         $response->assertOk()->assertSee('Contacto vencido')->assertSee('Contacto futuro')->assertSee('Contacto atendido');
-        $this->assertSame(1, substr_count($response->getContent(), 'Por responder'));
+        $this->assertSame(1, substr_count($response->getContent(), 'Pendiente'));
     }
 
     public function test_anonymous_client_cannot_read_or_write_ingestion_data(): void

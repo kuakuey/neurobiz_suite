@@ -68,6 +68,12 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function clearFilters(): void
+    {
+        $this->reset('q', 'categoria', 'usuario', 'estado');
+        $this->resetPage();
+    }
+
     public function updatedTool(string $value): void
     {
         $tools = NeuroPassCatalog::tools();
@@ -237,8 +243,19 @@ class Index extends Component
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $byStatus = NeuroPassEntry::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         return view('livewire.neuropass.index', [
             'entries' => $entries,
+            'statusCounts' => [
+                '' => (int) $byStatus->sum(),
+                'activo' => (int) $byStatus->get('activo', 0),
+                'inactivo' => (int) $byStatus->get('inactivo', 0),
+            ],
+            'hasFilters' => $this->q !== '' || $this->categoria !== '' || $this->usuario !== '' || $this->estado !== '',
             'canEdit' => auth()->user()?->canEditAnyCrm() ?? false,
             'tools' => NeuroPassCatalog::tools(),
             'presetCategories' => NeuroPassCatalog::categories(),

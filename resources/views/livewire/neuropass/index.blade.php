@@ -20,30 +20,40 @@
 
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden xl:flex-row xl:items-stretch">
         <div class="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto">
-            <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-                <input
-                    type="search"
-                    wire:model.live.debounce.300ms="q"
-                    placeholder="Buscar por herramienta…"
-                    class="min-w-0 flex-1"
-                >
-                <select wire:model.live="categoria" aria-label="Categoría" class="lg:w-40 !pr-8">
-                    <option value="">Todas las categorías</option>
-                    @foreach ($categories as $label)
-                        <option value="{{ $label }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-                <select wire:model.live="usuario" aria-label="Usuario" class="lg:w-40 !pr-8">
-                    <option value="">Todos los usuarios</option>
-                    @foreach ($creators as $creator)
-                        <option value="{{ $creator->id }}">{{ $creator->name }}</option>
-                    @endforeach
-                </select>
-                <select wire:model.live="estado" aria-label="Estado" class="lg:w-36 !pr-8">
-                    <option value="">Todos los estados</option>
-                    <option value="activo">Activo</option>
-                    <option value="inactivo">Inactivo</option>
-                </select>
+            <x-segmented
+                model="estado"
+                :value="$estado"
+                label="Estado"
+                :options="['' => 'Todas', 'activo' => 'Activas', 'inactivo' => 'Inactivas']"
+                :counts="$statusCounts"
+            />
+
+            <div class="filter-bar bg-white">
+                <x-filter-pill class="w-full pr-3 sm:w-auto sm:flex-1" icon='<circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/>' :active="$q !== ''">
+                    <input type="search" wire:model.live.debounce.300ms="q" placeholder="Buscar por herramienta…" aria-label="Buscar por herramienta">
+                </x-filter-pill>
+                <x-filter-pill class="w-full sm:w-56" icon='<path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h10M4 17h7"/>' :active="$categoria !== ''">
+                    <select wire:model.live="categoria" aria-label="Categoría">
+                        <option value="">Todas las categorías</option>
+                        @foreach ($categories as $label)
+                            <option value="{{ $label }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-filter-pill>
+                <x-filter-pill class="w-full sm:w-52" icon='<circle cx="12" cy="8" r="3"/><path stroke-linecap="round" d="M5 19c.9-3 3.2-4.5 7-4.5s6.1 1.5 7 4.5"/>' :active="$usuario !== ''">
+                    <select wire:model.live="usuario" aria-label="Usuario">
+                        <option value="">Todos los usuarios</option>
+                        @foreach ($creators as $creator)
+                            <option value="{{ $creator->id }}">{{ $creator->name }}</option>
+                        @endforeach
+                    </select>
+                </x-filter-pill>
+                @if ($hasFilters)
+                    <button type="button" wire:click="clearFilters" class="filter-clear">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                        Limpiar
+                    </button>
+                @endif
             </div>
 
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -52,7 +62,7 @@
                         $open = in_array($entry->id, $revealed);
                         $meta = NeuroPassCatalog::resolve($entry->tool, $entry->name);
                     @endphp
-                    <article wire:key="neuropass-{{ $entry->id }}" class="rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
+                    <article wire:key="neuropass-{{ $entry->id }}" class="flex flex-col rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
                         <div class="flex items-start gap-3">
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-base font-semibold {{ $meta['bg'] }} {{ $meta['fg'] }} ring-1 ring-black/5">{{ $meta['mark'] }}</span>
                             <div class="min-w-0 flex-1">
@@ -77,14 +87,14 @@
                             </div>
                         </div>
 
-                        <div class="mt-3 flex items-center gap-1.5">
-                            <button type="button" wire:click="toggleReveal({{ $entry->id }})" class="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-violet-700">
+                        <div class="mt-auto flex items-center gap-1.5 pt-3">
+                            <button type="button" wire:click="toggleReveal({{ $entry->id }})" class="mr-auto inline-flex h-8 items-center gap-1.5 rounded-xl bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-700">
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                                 {{ $open ? 'Ocultar' : 'Ver' }}
                             </button>
                             @if ($entry->url)
                                 <a href="{{ $entry->url }}" target="_blank" rel="noopener noreferrer" class="btn-icon !rounded-full" title="Abrir" aria-label="Abrir">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M3 9h18M8 3v4M16 3v4"/></svg>
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
                                 </a>
                             @endif
                             @if ($canEdit)
@@ -103,7 +113,14 @@
                         </div>
                     </article>
                 @empty
-                    <p class="rounded-2xl border border-white/80 bg-white px-4 py-10 text-center text-sm text-slate-400 shadow-sm sm:col-span-2 xl:col-span-3">No hay herramientas guardadas.</p>
+                    <div class="rounded-2xl border border-white/80 bg-white px-4 py-10 text-center text-sm text-slate-400 shadow-sm sm:col-span-2 xl:col-span-3">
+                        @if ($hasFilters)
+                            <p>No hay herramientas con estos filtros.</p>
+                            <button type="button" wire:click="clearFilters" class="filter-clear mt-2">Limpiar filtros</button>
+                        @else
+                            <p>No hay herramientas guardadas.</p>
+                        @endif
+                    </div>
                 @endforelse
             </div>
 

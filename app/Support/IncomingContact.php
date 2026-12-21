@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Person;
+
 /**
  * Normaliza un contacto que llega del formulario o de la API.
  */
@@ -44,7 +46,7 @@ class IncomingContact
             'city' => self::text($input['city'] ?? null),
             'country' => self::text($input['country'] ?? null),
             'company_name' => self::text($input['company_name'] ?? null),
-            'contact_type' => self::text($input['contact_type'] ?? null),
+            'contact_type' => Person::normalizeContactType($input['contact_type'] ?? null),
             'labels' => is_array($labels) && $labels !== [] ? array_values($labels) : null,
         ];
 

@@ -42,7 +42,7 @@ class Form extends Component
 
     public string $company_name = '';
 
-    public string $contact_type = '';
+    public string $contact_type = 'lead';
 
     public string $labels = '';
 
@@ -65,7 +65,7 @@ class Form extends Component
             $this->city = (string) ($profile['city'] ?? '');
             $this->country = (string) ($profile['country'] ?? '');
             $this->company_name = (string) ($profile['company_name'] ?? '');
-            $this->contact_type = (string) ($profile['contact_type'] ?? '');
+            $this->contact_type = $person->contactType();
             $this->labels = implode(', ', $person->labels());
             $org = $person->organizations()->first();
             $this->organization_id = $org?->id;
@@ -143,6 +143,7 @@ class Form extends Component
         return view('livewire.people.form', [
             'users' => User::query()->orderBy('name')->get(),
             'organizations' => Organization::query()->orderBy('name')->get(),
+            'knownLabels' => Person::knownLabels(),
         ])->title($this->personId ? 'Editar persona' : 'Nueva persona');
     }
 }

@@ -128,3 +128,186 @@ document.addEventListener('livewire:init', () => {
         });
     });
 });
+
+/**
+ * Kanban del pipeline: la tarjeta sigue el cursor y cambia de columna al soltar.
+ */
+window.neurobizPipelineBoard = () => ({
+    dealId: null,
+    fromStage: null,
+    overStage: null,
+    pending: null,
+    ghost: null,
+    origin: null,
+    offsetX: 0,
+    offsetY: 0,
+    suppressClick: false,
+
+    onDown(event, dealId, stageId) {
+        if (event.pointerType === 'mouse' && event.button !== 0) {
+            return;
+        }
+        if (event.target.closest('a, button, select, input, textarea')) {
+            return;
+        }
+
+        this.pending = {
+            dealId,
+            stageId,
+            x: event.clientX,
+            y: event.clientY,
+            card: event.currentTarget,
+        };
+    },
+
+    onMove(event) {
+        if (this.dealId) {
+            event.preventDefault();
+            this.follow(event);
+            return;
+        }
+
+        if (! this.pending) {
+            return;
+        }
+
+        if (Math.hypot(event.clientX - this.pending.x, event.clientY - this.pending.y) < 8) {
+            return;
+        }
+
+        event.preventDefault();
+        this.begin(event);
+    },
+
+    onUp() {
+        if (this.dealId) {
+            this.drop();
+            return;
+        }
+
+        this.pending = null;
+    },
+
+    blockClick(event) {
+        if (! this.suppressClick) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        this.suppressClick = false;
+    },
+
+    begin(event) {
+        const { dealId, stageId, card } = this.pending;
+        this.pending = null;
+        this.dealId = dealId;
+        this.fromStage = stageId;
+        this.overStage = stageId;
+        this.origin = {
+            parent: card.parentElement,
+            next: card.nextElementSibling,
+        };
+
+        const rect = card.getBoundingClientRect();
+        this.offsetX = event.clientX - rect.left;
+        this.offsetY = event.clientY - rect.top;
+
+        card.dataset.dragging = '1';
+        card.classList.add('opacity-40');
+        document.documentElement.classList.add('cursor-grabbing');
+
+        this.ghost = card.cloneNode(true);
+        this.ghost.removeAttribute('wire:key');
+        this.ghost.querySelectorAll('[href], [wire\\:click], [x-on\\:change]').forEach((el) => {
+            el.removeAttribute('href');
+        });
+        Object.assign(this.ghost.style, {
+            position: 'fixed',
+            left: `${rect.left}px`,
+            top: `${rect.top}px`,
+            width: `${rect.width}px`,
+            zIndex: '80',
+            margin: '0',
+            pointerEvents: 'none',
+            boxShadow: '0 18px 40px rgba(15, 23, 42, 0.18)',
+            transform: 'rotate(2deg)',
+        });
+        this.ghost.classList.remove('opacity-40');
+        document.body.appendChild(this.ghost);
+        this.follow(event);
+    },
+
+    follow(event) {
+        if (this.ghost) {
+            this.ghost.style.left = `${event.clientX - this.offsetX}px`;
+            this.ghost.style.top = `${event.clientY - this.offsetY}px`;
+        }
+
+        const board = this.$refs.board;
+        if (board) {
+            const box = board.getBoundingClientRect();
+            const edge = 56;
+            if (event.clientX < box.left + edge) {
+                board.scrollLeft -= 18;
+            } else if (event.clientX > box.right - edge) {
+                board.scrollLeft += 18;
+            }
+        }
+
+        const hit = [...this.$el.querySelectorAll('[data-stage]')].find((column) => {
+            const box = column.getBoundingClientRect();
+
+            return event.clientX >= box.left
+                && event.clientX <= box.right
+                && event.clientY >= box.top
+                && event.clientY <= box.bottom;
+        });
+
+        const stageId = hit ? Number(hit.dataset.stage) : null;
+        if (stageId === this.overStage) {
+            return;
+        }
+
+        this.overStage = stageId;
+        const card = this.$el.querySelector(`[data-deal="${this.dealId}"]`);
+        const list = hit?.querySelector('[data-stage-list]');
+        if (card && list && card.parentElement !== list) {
+            list.append(card);
+            this.syncEmpty();
+        }
+    },
+
+    syncEmpty() {
+        this.$el.querySelectorAll('[data-stage-list]').forEach((list) => {
+            list.querySelector('[data-empty]')?.classList.toggle('hidden', Boolean(list.querySelector('[data-deal]')));
+        });
+    },
+
+    drop() {
+        const dealId = this.dealId;
+        const to = this.overStage;
+        const from = this.fromStage;
+        this.suppressClick = true;
+        this.cleanup();
+
+        if (dealId && to && to !== from) {
+            this.$wire.move(dealId, to);
+        }
+    },
+
+    cleanup() {
+        this.ghost?.remove();
+        this.ghost = null;
+        this.pending = null;
+        this.dealId = null;
+        this.fromStage = null;
+        this.overStage = null;
+        this.origin = null;
+        document.documentElement.classList.remove('cursor-grabbing');
+        this.$el.querySelectorAll('[data-dragging]').forEach((card) => {
+            card.classList.remove('opacity-40');
+            delete card.dataset.dragging;
+        });
+    },
+});

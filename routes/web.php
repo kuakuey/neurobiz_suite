@@ -18,10 +18,6 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Dashboard;
 use App\Livewire\Deals\Form as DealForm;
 use App\Livewire\Deals\Kanban;
-use App\Livewire\Deals\Show as DealShow;
-use App\Livewire\Organizations\Form as OrganizationForm;
-use App\Livewire\Organizations\Index as OrganizationsIndex;
-use App\Livewire\Organizations\Show as OrganizationShow;
 use App\Livewire\People\Form as PersonForm;
 use App\Livewire\People\Index as PeopleIndex;
 use App\Livewire\People\Show as PersonShow;
@@ -92,14 +88,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/people/{person}/edit', PersonForm::class)->name('people.edit');
     Route::get('/people/{person}', PersonShow::class)->name('people.show');
 
-    Route::get('/organizations', OrganizationsIndex::class)->name('organizations.index');
-    Route::get('/organizations/create', OrganizationForm::class)->name('organizations.create');
-    Route::get('/organizations/{organization}/edit', OrganizationForm::class)->name('organizations.edit');
-    Route::get('/organizations/{organization}', OrganizationShow::class)->name('organizations.show');
-
     Route::get('/deals', Kanban::class)->name('deals.index');
     Route::get('/deals/create', DealForm::class)->name('deals.create');
-    Route::get('/deals/{deal}', DealShow::class)->name('deals.show');
 
     Route::get('/productos', ProductsIndex::class)->name('products.index');
     Route::get('/neuropass', NeuroPassIndex::class)->name('neuropass.index');

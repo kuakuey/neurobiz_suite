@@ -88,10 +88,10 @@
                     <input type="search" wire:model.live.debounce.300ms="search" placeholder="Buscar nombre, número o mensaje" class="w-full !rounded-full !pl-9" aria-label="Buscar chats">
                 </div>
                 @if ($accounts->count() > 1)
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" wire:click="filterAccount(null)" class="chip !px-2.5 !py-0.5 !text-xs {{ $accountId === null ? 'is-active' : '' }}">Todas</button>
+                    <div class="segmented no-scrollbar w-fit" role="group" aria-label="Cuenta de WhatsApp">
+                        <button type="button" wire:click="filterAccount(null)" class="segmented-item !text-xs {{ $accountId === null ? 'is-active' : '' }}" aria-pressed="{{ $accountId === null ? 'true' : 'false' }}">Todas</button>
                         @foreach ($accounts as $account)
-                            <button type="button" wire:click="filterAccount({{ $account->id }})" class="chip !px-2.5 !py-0.5 !text-xs {{ $accountId === $account->id ? 'is-active' : '' }}">{{ $account->name }}</button>
+                            <button type="button" wire:key="wa-account-{{ $account->id }}" wire:click="filterAccount({{ $account->id }})" class="segmented-item !text-xs {{ $accountId === $account->id ? 'is-active' : '' }}" aria-pressed="{{ $accountId === $account->id ? 'true' : 'false' }}">{{ $account->name }}</button>
                         @endforeach
                     </div>
                 @endif
@@ -368,6 +368,16 @@
                         @error('dealStageId') <span class="field-error block">{{ $message }}</span> @enderror
                     </label>
                 </div>
+                <label class="block">
+                    <span class="field-label">Producto <span class="font-normal text-slate-400">· opcional</span></span>
+                    <select wire:model.live="dealOfferingId" class="mt-1 w-full !pr-8">
+                        <option value="">Sin producto</option>
+                        @foreach ($offerings as $offering)
+                            <option value="{{ $offering->id }}">{{ $offering->name }}</option>
+                        @endforeach
+                    </select>
+                    @error('dealOfferingId') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
                 <label class="block">
                     <span class="field-label">Monto <span class="font-normal text-slate-400">· opcional</span></span>
                     <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">

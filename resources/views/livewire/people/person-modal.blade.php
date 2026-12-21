@@ -40,14 +40,19 @@
                 <label class="block">
                     <span class="field-label">Tipo</span>
                     <select wire:model="contact_type" class="mt-1 w-full">
-                        <option value="">Sin indicar</option>
-                        <option value="lead">Lead</option>
-                        <option value="customer">Cliente</option>
+                        @foreach (\App\Models\Person::CONTACT_TYPES as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
                     </select>
                 </label>
                 <label class="block md:col-span-2">
-                    <span class="field-label">Etiquetas</span>
-                    <input type="text" wire:model="labels" placeholder="bot_activado, interesado" class="mt-1 w-full">
+                    <span class="field-label">Etiqueta <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="text" wire:model="labels" list="contact-labels" placeholder="Cliente, VIP, interesado…" class="mt-1 w-full">
+                    <datalist id="contact-labels">
+                        @foreach ($knownLabels as $knownLabel)
+                            <option value="{{ $knownLabel }}"></option>
+                        @endforeach
+                    </datalist>
                 </label>
                 <label class="block">
                     <span class="field-label">Origen</span>

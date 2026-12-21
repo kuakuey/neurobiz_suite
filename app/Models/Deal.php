@@ -86,6 +86,13 @@ class Deal extends Model
         return $this->status === 'open';
     }
 
+    public function crmUrl(): string
+    {
+        return $this->person_id
+            ? route('contactos.show', ['person' => $this->person_id, 'tab' => 'pipeline'])
+            : route('deals.index');
+    }
+
     public function moveToStage(Stage $stage): void
     {
         $this->stage_id = $stage->id;

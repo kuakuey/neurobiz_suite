@@ -174,8 +174,12 @@ class WhatsappCloudTest extends TestCase
             ->call('selectConversation', $conversation->id)
             ->assertSee('Agregar a contactos')
             ->assertDontSee('Ver contacto')
+            ->assertDontSee('Agregar al historial')
+            ->assertDontSee('Crear en pipeline')
             ->call('saveAsContact')
             ->assertSee('Ver contacto')
+            ->assertSee('Agregar al historial')
+            ->assertSee('Crear en pipeline')
             ->assertDontSee('Agregar a contactos')
             ->assertDispatched('person-saved')
             ->assertNoRedirect();
@@ -252,9 +256,10 @@ class WhatsappCloudTest extends TestCase
             ->set('dealPipelineId', $pipeline->id)
             ->set('dealStageId', $stage->id)
             ->call('saveDeal')
-            ->assertRedirect(route('deals.show', Deal::query()->firstOrFail()));
+            ->assertSet('crmModal', null)
+            ->assertNoRedirect();
 
-        $deal = Deal::query()->firstOrFail();
+        $deal = Deal::query()->where('title', 'Oportunidad · Lead Pipeline')->firstOrFail();
         $this->assertSame($person->id, $deal->person_id);
         $this->assertSame($pipeline->id, $deal->pipeline_id);
         $this->assertSame($stage->id, $deal->stage_id);
@@ -262,7 +267,7 @@ class WhatsappCloudTest extends TestCase
         $this->assertSame('1500.00', (string) $deal->amount);
     }
 
-    public function test_crm_actions_create_the_contact_when_missing(): void
+    public function test_crm_actions_need_the_chat_saved_as_a_contact(): void
     {
         $account = $this->account();
         $user = User::factory()->create(['role' => Role::Admin]);
@@ -279,16 +284,12 @@ class WhatsappCloudTest extends TestCase
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
             ->call('openActivityModal')
-            ->assertSet('crmModal', 'activity')
-            ->call('saveActivity')
+            ->assertSet('crmModal', null)
+            ->call('openDealModal')
             ->assertSet('crmModal', null);
 
-        $person = Person::query()->where('phone_e164', '+593777777777')->firstOrFail();
-        $this->assertSame($person->id, $conversation->fresh()->person_id);
-        $this->assertDatabaseHas('activities', [
-            'person_id' => $person->id,
-            'title' => 'Hola desde el chat',
-        ]);
+        $this->assertNull($conversation->fresh()->person_id);
+        $this->assertDatabaseMissing('people', ['phone_e164' => '+593777777777']);
     }
 
     public function test_a_teammate_only_sees_chats_of_their_contacts(): void

@@ -1,11 +1,7 @@
 <div class="space-y-6" wire:poll.60s.visible>
     <x-page-header title="Integraciones" subtitle="n8n, chatbot y registros de eventos." />
 
-    <div class="flex flex-wrap gap-2">
-        @foreach (['n8n'=>'n8n','chatbot'=>'Chatbot','logs'=>'Logs'] as $key => $label)
-            <button type="button" wire:click="$set('tab', '{{ $key }}')" class="chip {{ $tab === $key ? 'is-active' : '' }}">{{ $label }}</button>
-        @endforeach
-    </div>
+    <x-segmented model="tab" :value="$tab" label="Integración" :options="['n8n' => 'n8n', 'chatbot' => 'Chatbot', 'logs' => 'Logs']" />
 
     @if($tab === 'n8n')
         <form wire:submit="saveN8n" class="max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

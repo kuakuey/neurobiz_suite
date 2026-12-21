@@ -138,6 +138,15 @@
         scrollbar-color: rgb(139 92 246 / 0.45) transparent;
     }
 
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
     ::selection {
         background: #ddd6fe;
         color: #2e1065;
@@ -276,15 +285,53 @@ body.nav-hidden {
         @apply mt-1 text-xs text-slate-400;
     }
 
-    /* ---- Chips / filtros ------------------------------------------- */
-    .chip {
-        @apply inline-flex items-center gap-1.5 rounded-full border border-violet-200/80 bg-white/70 px-3 py-1 text-sm text-slate-600 hover:bg-white;
+    /* ---- Barra de filtros ------------------------------------------ */
+    .filter-bar {
+        @apply flex shrink-0 flex-wrap items-center gap-2 rounded-2xl border p-2 shadow-sm;
     }
 
-    .chip.is-active {
-        @apply border-transparent text-white;
-        background-image: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
-        box-shadow: 0 6px 18px -8px rgb(109 40 217 / 0.6);
+    .filter-pill {
+        @apply flex h-10 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white/80 pl-3 text-slate-400;
+    }
+
+    .filter-pill:focus-within {
+        @apply border-violet-400 ring-2 ring-violet-400/25;
+    }
+
+    .filter-pill.is-active {
+        @apply border-violet-300 bg-violet-50 text-violet-600;
+    }
+
+    .filter-pill select,
+    .filter-pill input {
+        @apply h-full w-full min-w-0 flex-1 border-0 bg-transparent py-0 pl-0 text-sm font-medium text-slate-700 shadow-none focus:border-0 focus:outline-none focus:ring-0;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .filter-clear {
+        @apply inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-violet-700 hover:bg-violet-50;
+    }
+
+    /* ---- Pestañas segmentadas -------------------------------------- */
+    .segmented {
+        @apply flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-xl bg-violet-100/70 p-1;
+    }
+
+    .segmented-item {
+        @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-slate-500 hover:text-violet-700;
+    }
+
+    .segmented-item.is-active {
+        @apply bg-white text-violet-700 shadow-sm;
+    }
+
+    .segmented-count {
+        @apply rounded-full bg-white/80 px-1.5 text-[11px] font-semibold leading-5 text-slate-500;
+    }
+
+    .segmented-item.is-active .segmented-count {
+        @apply bg-violet-600 text-white;
     }
 
     /* ---- Cabecera de página ---------------------------------------- */

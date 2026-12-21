@@ -20,9 +20,11 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertSee('Inicio')->assertSee('Tareas hoy')->assertSee('Eventos hoy')->assertSee('Notificaciones Hey!')->assertSee('aria-label="Navegación principal"', false)->assertSee('Más')->assertSee('Cerrar sesión');
         $this->get('/people')->assertOk()->assertSee('Contactos')->assertDontSee('Nuevo Contacto');
         $this->get('/people/create')->assertOk()->assertSee('Nombre');
-        $this->get('/organizations')->assertOk()->assertSee('Nueva empresa');
-        $this->get('/deals')->assertOk()->assertSee('NeuroBusiness B2B');
-        $this->get('/deals/create')->assertOk()->assertSee('Nuevo deal');
+        $this->get('/organizations')->assertNotFound();
+        $this->get('/organizations/create')->assertNotFound();
+        $this->get('/deals')->assertOk()->assertSee('Pipeline de Ventas')->assertSee('NeuroBusiness B2B')->assertDontSee('Todos los estados')->assertDontSee('Nueva oportunidad');
+        $this->get('/deals/create')->assertOk()->assertSee('Nueva oportunidad')->assertSee('Producto')->assertSee('Sin producto');
+        $this->get('/deals/1')->assertNotFound();
         $this->get('/activities')->assertOk()->assertSee('Pendientes');
         $this->get('/reports')->assertOk()->assertSee('B2B abiertos');
         $this->get('/settings/integrations')->assertOk()->assertSee('n8n')->assertDontSee('Chatwoot');

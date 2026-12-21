@@ -11,6 +11,29 @@ use Illuminate\Support\Arr;
 
 class DealService
 {
+    public function ensureLeadDeal(Person $person): ?Deal
+    {
+        $existing = $person->deals()->latest('id')->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $pipeline = Pipeline::query()->where('is_default', true)->first()
+            ?? Pipeline::query()->first();
+        if (! $pipeline?->firstStage()) {
+            return null;
+        }
+
+        return $this->create([
+            'person_id' => $person->id,
+            'organization_id' => $person->organizations()->first()?->id,
+            'pipeline_id' => $pipeline->id,
+            'owner_id' => $person->owner_id,
+            'title' => $person->name,
+            'source' => $person->source ?: 'manual',
+        ]);
+    }
+
     public function create(array $data): Deal
     {
         $pipeline = Pipeline::query()->findOrFail($data['pipeline_id']);

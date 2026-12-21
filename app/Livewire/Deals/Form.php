@@ -86,7 +86,7 @@ class Form extends Component
 
         $deal = $deals->create($data);
 
-        return $this->redirect(route('deals.show', $deal), navigate: true);
+        return $this->redirect($deal->crmUrl(), navigate: true);
     }
 
     public function render()
@@ -100,6 +100,6 @@ class Form extends Component
             'users' => User::query()->orderBy('name')->get(),
             'pipelines' => $pipelines,
             'stages' => $pipelines->firstWhere('id', $this->pipeline_id)?->stages ?? collect(),
-        ])->title('Nuevo deal');
+        ])->title('Nueva oportunidad');
     }
 }

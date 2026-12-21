@@ -114,7 +114,7 @@ class Navigation
             [
                 'key' => 'crm',
                 'label' => 'CRM',
-                'active' => $r('deals.*', 'contactos.*', 'people.*', 'organizations.*', 'whatsapp.*'),
+                'active' => $r('deals.*', 'contactos.*', 'people.*', 'whatsapp.*'),
                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 19.5V9.75A1.75 1.75 0 0 1 5.25 8h3.5v11.5m0 0h6.5m-6.5 0V5.25A1.75 1.75 0 0 1 10.5 3.5h3A1.75 1.75 0 0 1 15.25 5.25V19.5m0 0h3.25A1.75 1.75 0 0 0 20.25 17.75V12A1.75 1.75 0 0 0 18.5 10.25H15.25"/>',
                 'children' => [
                     [
@@ -134,12 +134,6 @@ class Navigation
                         'route' => 'whatsapp.inbox',
                         'active' => $r('whatsapp.*'),
                         'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M5 6.5h14v8H8.5L5 18V6.5Z"/>',
-                    ],
-                    [
-                        'label' => 'Empresas',
-                        'route' => 'organizations.index',
-                        'active' => $r('organizations.*'),
-                        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 20.5V5.75A1.75 1.75 0 0 1 5.75 4h7.5A1.75 1.75 0 0 1 15 5.75V20.5m0-11h3.25A1.75 1.75 0 0 1 20 11.25v9.25M7 8h3M7 12h3M7 16h3"/>',
                     ],
                 ],
             ],
