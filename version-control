@@ -1,4 +1,4 @@
-2.12.1
+2.12.2
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -62,3 +62,4 @@ Historial
 - 2.11.0 — NeuroPass muestra tarjetas de herramientas, filtros y un formulario lateral con actividad reciente.
 - 2.12.0 — NeuroPass abre el alta y la edición en un modal; la actividad reciente ocupa todo el alto y hay botón de eliminar.
 - 2.12.1 — Contactos vuelve a consultar al entrar, para mostrar un contacto recién guardado desde WhatsApp.
+- 2.12.2 — En la vista de lista de Contactos, el estado queda centrado en la fila.

@@ -86,11 +86,13 @@
                 <div class="flex items-center gap-3 {{ $vista === 'list' ? 'min-w-0 flex-1' : '' }}">
                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-600/90 text-sm font-medium text-white">{{ $person->initials() }}</span>
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center {{ $vista === 'list' ? '' : 'justify-between gap-2' }}">
                             <h2 class="truncate text-sm font-semibold text-navy">{{ $person->name }}</h2>
-                            <p class="flex shrink-0 items-center gap-1.5 text-[11px] {{ $statusClass }}">
-                                <span class="h-1.5 w-1.5 rounded-full {{ $dotClass }}"></span>{{ $status }}
-                            </p>
+                            @if ($vista !== 'list')
+                                <p class="flex shrink-0 items-center gap-1.5 text-[11px] {{ $statusClass }}">
+                                    <span class="h-1.5 w-1.5 rounded-full {{ $dotClass }}"></span>{{ $status }}
+                                </p>
+                            @endif
                         </div>
                         @if ($vista === 'list')
                             <p class="mt-0.5 truncate text-xs text-slate-400">
@@ -102,7 +104,11 @@
                     </div>
                 </div>
 
-                @if ($vista !== 'list')
+                @if ($vista === 'list')
+                    <p class="mt-2 flex items-center gap-1.5 text-[11px] sm:mt-0 sm:w-28 sm:shrink-0 sm:justify-center {{ $statusClass }}">
+                        <span class="h-1.5 w-1.5 rounded-full {{ $dotClass }}"></span>{{ $status }}
+                    </p>
+                @else
                     <div class="mt-3 space-y-1 text-xs text-slate-400">
                         <p class="truncate">{{ $person->phone_e164 ?: ($person->phone_raw ?: 'Sin teléfono') }}</p>
                         <p class="truncate">{{ $person->email ?: 'Sin email' }}</p>
