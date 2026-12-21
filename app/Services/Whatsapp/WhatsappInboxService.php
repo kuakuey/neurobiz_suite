@@ -16,7 +16,10 @@ use RuntimeException;
 
 class WhatsappInboxService
 {
-    public function __construct(private PersonMatcher $people) {}
+    public function __construct(
+        private PersonMatcher $people,
+        private WhatsappAutomation $automation,
+    ) {}
 
     /**
      * Procesa un cambio del webhook ya validado para esa línea.
@@ -52,7 +55,7 @@ class WhatsappInboxService
         }
     }
 
-    public function sendText(WhatsappConversation $conversation, User $user, string $body): WhatsappMessage
+    public function sendText(WhatsappConversation $conversation, ?User $user, string $body): WhatsappMessage
     {
         $body = trim($body);
         if ($body === '') {
@@ -72,7 +75,7 @@ class WhatsappInboxService
         $waMessageId = $response['messages'][0]['id'] ?? null;
 
         $message = $conversation->messages()->create([
-            'sent_by' => $user->id,
+            'sent_by' => $user?->id,
             'wa_message_id' => is_string($waMessageId) ? $waMessageId : null,
             'direction' => 'outbound',
             'type' => 'text',
@@ -126,11 +129,13 @@ class WhatsappInboxService
         $conversation = $this->conversationFor($account, $waId, $names[$waId] ?? null);
         $at = $this->timestampOf($message);
         $body = $this->bodyFrom($message);
-        if (! $this->insertMessage($conversation, $waMessageId, 'inbound', $message, $body, 'received', $at)) {
+        $stored = $this->insertMessage($conversation, $waMessageId, 'inbound', $message, $body, 'received', $at);
+        if (! $stored) {
             return;
         }
 
         $this->touchConversation($conversation, $at, $body, inbound: true, unread: true);
+        $this->automation->notifyIncoming($conversation, $stored);
     }
 
     /**
@@ -229,13 +234,13 @@ class WhatsappInboxService
         string $body,
         string $status,
         Carbon $at,
-    ): bool {
+    ): ?WhatsappMessage {
         if ($waMessageId !== '' && WhatsappMessage::query()->where('wa_message_id', $waMessageId)->exists()) {
-            return false;
+            return null;
         }
 
         try {
-            $conversation->messages()->create([
+            return $conversation->messages()->create([
                 'wa_message_id' => $waMessageId !== '' ? $waMessageId : null,
                 'direction' => $direction,
                 'type' => (string) ($message['type'] ?? 'unknown'),
@@ -244,10 +249,8 @@ class WhatsappInboxService
                 'wa_timestamp' => $at,
             ]);
         } catch (UniqueConstraintViolationException) {
-            return false;
+            return null;
         }
-
-        return true;
     }
 
     private function touchConversation(WhatsappConversation $conversation, Carbon $at, string $body, bool $inbound, bool $unread): void

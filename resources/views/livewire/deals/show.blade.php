@@ -50,7 +50,6 @@
         <dl class="mt-6 space-y-2 text-sm">
             <div><dt class="text-slate-500">Estado</dt><dd>{{ $deal->status }}</dd></div>
             <div><dt class="text-slate-500">Owner</dt><dd>{{ $deal->owner?->name }}</dd></div>
-            <div><dt class="text-slate-500">Conversación Chatwoot</dt><dd>{{ $deal->chatwoot_conversation_id ?: '—' }}</dd></div>
             <div><dt class="text-slate-500">Último cambio de etapa</dt><dd>{{ optional($deal->stage_changed_at)->format('d/m/Y H:i') }}</dd></div>
         </dl>
     </aside>

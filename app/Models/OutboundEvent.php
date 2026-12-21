@@ -9,6 +9,7 @@ class OutboundEvent extends Model
     protected $fillable = [
         'event_id',
         'type',
+        'destination',
         'payload',
         'status',
         'attempts',

@@ -30,8 +30,6 @@ class PersonModal extends Component
 
     public string $notes = '';
 
-    public string $chatwoot_contact_id = '';
-
     public string $channel = '';
 
     public string $inbox_name = '';
@@ -49,7 +47,7 @@ class PersonModal extends Component
     #[On('open-person')]
     public function open(): void
     {
-        $this->reset('name', 'phone_raw', 'email', 'organization_id', 'notes', 'chatwoot_contact_id', 'channel', 'inbox_name', 'city', 'country', 'company_name', 'contact_type', 'labels');
+        $this->reset('name', 'phone_raw', 'email', 'organization_id', 'notes', 'channel', 'inbox_name', 'city', 'country', 'company_name', 'contact_type', 'labels');
         $this->source = 'manual';
         $this->org_role = 'decisor';
         $this->owner_id = auth()->id();
@@ -76,7 +74,6 @@ class PersonModal extends Component
             'source' => ['required', 'string'],
             'owner_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string'],
-            'chatwoot_contact_id' => ['nullable', 'string', 'max:64'],
             'channel' => ['nullable', 'string', 'max:80'],
             'inbox_name' => ['nullable', 'string', 'max:120'],
             'city' => ['nullable', 'string', 'max:120'],
@@ -88,7 +85,6 @@ class PersonModal extends Component
             'name' => 'nombre',
             'phone_raw' => 'teléfono',
             'email' => 'correo',
-            'chatwoot_contact_id' => 'ID Chatwoot',
         ]);
 
         $person = app(PersonMatcher::class)->upsert([
@@ -97,7 +93,6 @@ class PersonModal extends Component
             'email' => $data['email'] ?? null,
             'source' => $data['source'],
             'notes' => $data['notes'] ?? null,
-            'chatwoot_contact_id' => $data['chatwoot_contact_id'] ?? null,
             'profile' => IncomingContact::editableProfile($data),
         ], $data['owner_id'] ?? null);
 

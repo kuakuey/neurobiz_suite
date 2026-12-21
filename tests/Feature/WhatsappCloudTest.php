@@ -5,7 +5,12 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Livewire\Settings\WhatsappAccounts;
 use App\Livewire\Whatsapp\Inbox;
+use App\Models\Activity;
+use App\Models\Deal;
+use App\Models\Integration;
+use App\Models\OutboundEvent;
 use App\Models\Person;
+use App\Models\Pipeline;
 use App\Models\User;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
@@ -167,12 +172,122 @@ class WhatsappCloudTest extends TestCase
         Livewire::actingAs($user)
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
-            ->call('saveAsContact');
+            ->assertSee('Agregar a contactos')
+            ->assertDontSee('Ver contacto')
+            ->call('saveAsContact')
+            ->assertSee('Ver contacto')
+            ->assertDontSee('Agregar a contactos')
+            ->assertNoRedirect();
 
         $person = Person::query()->where('phone_e164', '+593995737927')->firstOrFail();
         $this->assertSame($person->id, $conversation->fresh()->person_id);
         $this->assertSame('whatsapp', $person->source);
         $this->assertSame($user->id, $person->owner_id);
+    }
+
+    public function test_chat_can_add_an_activity_to_the_contact_history(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Lead WhatsApp']);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Lead WhatsApp',
+            'last_message_preview' => 'Quiere una cotización',
+            'last_inbound_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Agregar al historial')
+            ->assertSee('Crear en pipeline')
+            ->call('openActivityModal')
+            ->assertSet('crmModal', 'activity')
+            ->assertSee('Agregar al historial')
+            ->set('activityTitle', 'Seguimiento por WhatsApp')
+            ->set('activityType', 'whatsapp')
+            ->call('saveActivity')
+            ->assertSet('crmModal', null)
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseHas('activities', [
+            'person_id' => $person->id,
+            'user_id' => $user->id,
+            'type' => 'whatsapp',
+            'title' => 'Seguimiento por WhatsApp',
+        ]);
+        $this->assertSame(1, Activity::query()->where('person_id', $person->id)->count());
+    }
+
+    public function test_chat_can_create_a_deal_in_the_pipeline(): void
+    {
+        $this->seedCatalog();
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Lead Pipeline']);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593888888888',
+            'phone_e164' => '+593888888888',
+            'name' => 'Lead Pipeline',
+            'last_inbound_at' => now(),
+        ]);
+        $pipeline = Pipeline::query()->where('slug', 'neurobusiness-b2b')->firstOrFail();
+        $stage = $pipeline->firstStage();
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->call('openDealModal')
+            ->assertSet('crmModal', 'deal')
+            ->assertSee('Crear en pipeline')
+            ->set('dealTitle', 'Oportunidad · Lead Pipeline')
+            ->set('dealAmount', '1500')
+            ->set('dealPipelineId', $pipeline->id)
+            ->set('dealStageId', $stage->id)
+            ->call('saveDeal')
+            ->assertRedirect(route('deals.show', Deal::query()->firstOrFail()));
+
+        $deal = Deal::query()->firstOrFail();
+        $this->assertSame($person->id, $deal->person_id);
+        $this->assertSame($pipeline->id, $deal->pipeline_id);
+        $this->assertSame($stage->id, $deal->stage_id);
+        $this->assertSame('whatsapp', $deal->source);
+        $this->assertSame('1500.00', (string) $deal->amount);
+    }
+
+    public function test_crm_actions_create_the_contact_when_missing(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593777777777',
+            'phone_e164' => '+593777777777',
+            'name' => 'Sin ficha',
+            'last_message_preview' => 'Hola desde el chat',
+            'last_inbound_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->call('openActivityModal')
+            ->assertSet('crmModal', 'activity')
+            ->call('saveActivity')
+            ->assertSet('crmModal', null);
+
+        $person = Person::query()->where('phone_e164', '+593777777777')->firstOrFail();
+        $this->assertSame($person->id, $conversation->fresh()->person_id);
+        $this->assertDatabaseHas('activities', [
+            'person_id' => $person->id,
+            'title' => 'Hola desde el chat',
+        ]);
     }
 
     public function test_a_teammate_only_sees_chats_of_their_contacts(): void
@@ -436,6 +551,154 @@ class WhatsappCloudTest extends TestCase
             ->get(route('settings.whatsapp'))
             ->assertOk()
             ->assertSee('Agregar línea');
+    }
+
+    public function test_an_incoming_message_is_sent_to_n8n_and_the_chatbot(): void
+    {
+        $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        Integration::query()->create([
+            'type' => 'chatbot',
+            'name' => 'Chatbot',
+            'base_url' => 'https://bot.test/hook',
+            'is_active' => true,
+            'credentials' => [
+                'webhook_url' => 'https://bot.test/hook',
+                'inbound_token' => 'bot-token',
+                'hmac_secret' => 'bot-token',
+            ],
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        $this->postWebhook($this->textPayload('wamid.BOT', 'Quiero información'))->assertOk();
+        $this->postWebhook($this->textPayload('wamid.BOT', 'Quiero información'))->assertOk();
+
+        $this->assertSame(2, OutboundEvent::query()->where('type', 'whatsapp.message.received')->count());
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.message.received'
+            && $request['data']['text'] === 'Quiero información'
+            && $request->hasHeader('X-CRM-Signature'));
+        Http::assertSent(fn ($request) => $request->url() === 'https://bot.test/hook'
+            && $request['data']['phone_number_id'] === '1001');
+    }
+
+    public function test_n8n_and_the_chatbot_reply_through_the_line_of_the_chat(): void
+    {
+        $account = $this->account();
+        Integration::query()->create([
+            'type' => 'chatbot',
+            'name' => 'Chatbot',
+            'is_active' => false,
+            'credentials' => ['inbound_token' => 'bot-token', 'webhook_url' => ''],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'last_inbound_at' => now(),
+        ]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::sequence()
+                ->push(['messages' => [['id' => 'wamid.BOTOUT']]])
+                ->push(['messages' => [['id' => 'wamid.N8N']]]),
+        ]);
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'text' => 'Te ayudo con eso',
+        ], ['X-CRM-Token' => 'otro'])->assertUnauthorized();
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'phone_number_id' => '1001',
+            'to' => '+593995737927',
+            'text' => 'Te ayudo con eso',
+        ], ['X-CRM-Token' => 'bot-token'])
+            ->assertOk()
+            ->assertJsonPath('conversation_id', $conversation->id);
+
+        $message = WhatsappMessage::query()->where('wa_message_id', 'wamid.BOTOUT')->firstOrFail();
+        $this->assertNull($message->sent_by);
+        $this->assertSame('Te ayudo con eso', $message->body);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/1001/messages')
+            && $request['text']['body'] === 'Te ayudo con eso');
+
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'text' => 'Respuesta de n8n',
+        ], ['X-CRM-Token' => 'n8n-secret'])->assertOk();
+        $this->assertSame('Respuesta de n8n', WhatsappMessage::query()->where('wa_message_id', 'wamid.N8N')->value('body'));
+
+        $conversation->update(['last_inbound_at' => now()->subDays(2)]);
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'text' => 'Tarde',
+        ], ['X-CRM-Token' => 'bot-token'])->assertStatus(422);
+    }
+
+    public function test_inbox_creates_a_demo_conversation_when_whatsapp_is_disconnected(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+
+        $this->actingAs($admin)
+            ->get('/whatsapp')
+            ->assertOk()
+            ->assertSee('Cliente demo')
+            ->assertSee('Hola, vi su página y quiero información del plan.')
+            ->assertSee('Gracias, quedo atenta.')
+            ->assertSee('contacto de demostración');
+
+        $this->assertSame(1, Person::query()->where('name', 'Cliente demo')->count());
+        $this->assertSame(1, WhatsappConversation::query()->where('wa_id', 'demo')->count());
+        $this->assertSame(5, WhatsappMessage::query()->count());
+
+        $this->actingAs($admin)->get('/whatsapp')->assertOk();
+        $this->assertSame(1, Person::query()->where('name', 'Cliente demo')->count());
+        $this->assertSame(1, WhatsappConversation::query()->where('wa_id', 'demo')->count());
+        $this->assertSame(5, WhatsappMessage::query()->count());
+
+        $conversation = WhatsappConversation::query()->where('wa_id', 'demo')->firstOrFail();
+        Http::fake();
+
+        Livewire::actingAs($admin)
+            ->test(Inbox::class)
+            ->set('draft', 'Te respondo desde la demo')
+            ->call('send')
+            ->assertHasNoErrors();
+
+        Http::assertNothingSent();
+        $this->assertSame('Te respondo desde la demo', $conversation->fresh()->last_message_preview);
+        $this->assertSame(6, WhatsappMessage::query()->count());
+    }
+
+    public function test_demo_conversation_is_hidden_when_a_line_is_connected(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+
+        $this->actingAs($admin)->get('/whatsapp')->assertOk()->assertSee('Cliente demo');
+
+        $this->account();
+
+        $this->actingAs($admin)
+            ->get('/whatsapp')
+            ->assertOk()
+            ->assertDontSee('Cliente demo')
+            ->assertDontSee('Hola, vi su página y quiero información del plan.');
     }
 
     private function account(

@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\Agenda\ExportMonthController;
-use App\Http\Controllers\Webhooks\ChatwootWebhookController;
 use App\Http\Controllers\Webhooks\DiagnosticWebhookController;
+use App\Http\Controllers\Webhooks\WhatsappBotWebhookController;
 use App\Http\Controllers\Webhooks\WhatsappWebhookController;
 use App\Livewire\Activities\Index as ActivitiesIndex;
 use App\Livewire\Agenda\Board as AgendaBoard;
@@ -19,7 +19,6 @@ use App\Livewire\Dashboard;
 use App\Livewire\Deals\Form as DealForm;
 use App\Livewire\Deals\Kanban;
 use App\Livewire\Deals\Show as DealShow;
-use App\Livewire\Embed\ChatwootPanel;
 use App\Livewire\Organizations\Form as OrganizationForm;
 use App\Livewire\Organizations\Index as OrganizationsIndex;
 use App\Livewire\Organizations\Show as OrganizationShow;
@@ -58,12 +57,10 @@ Route::post('/logout', function () {
     return redirect()->route('login');
 })->name('logout')->middleware('auth');
 
-Route::post('/webhooks/chatwoot', ChatwootWebhookController::class)->name('webhooks.chatwoot');
 Route::post('/webhooks/diagnostico', DiagnosticWebhookController::class)->name('webhooks.diagnostico');
 Route::get('/webhooks/whatsapp', [WhatsappWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
 Route::post('/webhooks/whatsapp', [WhatsappWebhookController::class, 'receive'])->name('webhooks.whatsapp');
-
-Route::get('/embed/chatwoot', ChatwootPanel::class)->name('embed.chatwoot');
+Route::post('/webhooks/whatsapp/bot', WhatsappBotWebhookController::class)->name('webhooks.whatsapp.bot');
 
 Route::get('/reservar/{slug}', AgendaBook::class)->name('agenda.book');
 Route::get('/invitacion/{token}', RespondInvitation::class)->name('agenda.invitation');
@@ -88,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/whatsapp', WhatsappInbox::class)->name('whatsapp.inbox');
 
     Route::get('/contactos', PeopleIndex::class)->name('contactos.index');
+    Route::get('/contactos/{person}', PersonShow::class)->name('contactos.show');
     Route::get('/people', PeopleIndex::class)->name('people.index');
     Route::get('/people/create', PersonForm::class)->name('people.create');
     Route::get('/people/{person}/edit', PersonForm::class)->name('people.edit');

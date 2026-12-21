@@ -33,7 +33,6 @@ class PersonObserver
                 'email' => $person->email,
                 'source' => $person->source,
                 'owner_id' => $person->owner_id,
-                'chatwoot_contact_id' => $person->chatwoot_contact_id,
             ],
         ];
     }

@@ -18,14 +18,14 @@ class AuthenticatedPagesTest extends TestCase
         $this->actingAs($user);
 
         $this->get('/dashboard')->assertOk()->assertSee('Inicio')->assertSee('Tareas hoy')->assertSee('Eventos hoy')->assertSee('Notificaciones Hey!')->assertSee('aria-label="Navegación principal"', false)->assertSee('Más')->assertSee('Cerrar sesión');
-        $this->get('/people')->assertOk()->assertSee('Nueva persona');
+        $this->get('/people')->assertOk()->assertSee('Contactos')->assertDontSee('Nuevo Contacto');
         $this->get('/people/create')->assertOk()->assertSee('Nombre');
         $this->get('/organizations')->assertOk()->assertSee('Nueva empresa');
         $this->get('/deals')->assertOk()->assertSee('NeuroBusiness B2B');
         $this->get('/deals/create')->assertOk()->assertSee('Nuevo deal');
         $this->get('/activities')->assertOk()->assertSee('Pendientes');
         $this->get('/reports')->assertOk()->assertSee('B2B abiertos');
-        $this->get('/settings/integrations')->assertOk()->assertSee('Chatwoot');
+        $this->get('/settings/integrations')->assertOk()->assertSee('n8n')->assertDontSee('Chatwoot');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');
         $this->get('/settings/api-tester')->assertOk()
             ->assertSee('Probar APIs')
@@ -35,6 +35,5 @@ class AuthenticatedPagesTest extends TestCase
             ->assertSee('Ver agendas');
         $this->get('/agenda/eventos')->assertOk()->assertSee('Nuevo evento');
         $this->get('/productos')->assertOk()->assertSee('Productos');
-        $this->get('/embed/chatwoot')->assertOk()->assertSee('Ficha CRM');
     }
 }

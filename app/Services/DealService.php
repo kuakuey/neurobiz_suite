@@ -37,7 +37,6 @@ class DealService
             'close_date' => $data['close_date'] ?? null,
             'source' => $data['source'] ?? 'manual',
             'status' => 'open',
-            'chatwoot_conversation_id' => $data['chatwoot_conversation_id'] ?? null,
             'stage_changed_at' => now(),
             'kpis' => $data['kpis'] ?? null,
             'diagnostic_risk_level' => $data['diagnostic_risk_level'] ?? null,
@@ -75,7 +74,6 @@ class DealService
             'person_id' => $deal->person_id,
             'organization_id' => $deal->organization_id,
             'owner_id' => $deal->owner_id,
-            'chatwoot_conversation_id' => $deal->chatwoot_conversation_id,
             'diagnostic_risk_level' => $deal->diagnostic_risk_level,
             'kpis' => $deal->kpis,
             'stage_changed_at' => $deal->stage_changed_at?->toIso8601String(),
@@ -104,7 +102,7 @@ class DealService
         return $this->create(Arr::only($data, [
             'person_id', 'organization_id', 'offering_id', 'pipeline_id', 'stage_id',
             'owner_id', 'title', 'amount', 'probability', 'close_date', 'source',
-            'chatwoot_conversation_id', 'kpis', 'diagnostic_risk_level', 'diagnostic_result',
+            'kpis', 'diagnostic_risk_level', 'diagnostic_result',
         ]));
     }
 }

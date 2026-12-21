@@ -32,8 +32,6 @@ class Form extends Component
 
     public string $org_role = 'decisor';
 
-    public string $chatwoot_contact_id = '';
-
     public string $channel = '';
 
     public string $inbox_name = '';
@@ -61,7 +59,6 @@ class Form extends Component
             $this->source = $person->source;
             $this->owner_id = $person->owner_id;
             $this->notes = $person->notes ?? '';
-            $this->chatwoot_contact_id = $person->chatwoot_contact_id ?? '';
             $profile = $person->profile ?? [];
             $this->channel = (string) ($profile['channel'] ?? '');
             $this->inbox_name = (string) ($profile['inbox_name'] ?? '');
@@ -94,7 +91,6 @@ class Form extends Component
             'source' => ['required', 'string'],
             'owner_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string'],
-            'chatwoot_contact_id' => ['nullable', 'string', 'max:64'],
             'channel' => ['nullable', 'string', 'max:80'],
             'inbox_name' => ['nullable', 'string', 'max:120'],
             'city' => ['nullable', 'string', 'max:120'],
@@ -112,14 +108,13 @@ class Form extends Component
             'source' => $data['source'],
             'notes' => $data['notes'] ?? null,
             'owner_id' => $data['owner_id'] ?? null,
-            'chatwoot_contact_id' => $data['chatwoot_contact_id'] ?? null,
             'profile' => IncomingContact::editableProfile($data, keepEmpty: (bool) $this->personId),
         ];
 
         if ($this->personId) {
             $other = $matcher->conflictingPerson($existing, $attributes);
             if ($other && $other->id !== $existing->id) {
-                $this->addError('phone_raw', 'Ese teléfono, correo o contacto de Chatwoot ya pertenece a otra persona.');
+                $this->addError('phone_raw', 'Ese teléfono o correo ya pertenece a otra persona.');
 
                 return;
             }
@@ -140,7 +135,7 @@ class Form extends Component
 
         session()->flash('status', $created ? 'Persona guardada.' : 'Persona actualizada.');
 
-        return $this->redirect(route('people.show', $person), navigate: true);
+        return $this->redirect(route('contactos.show', $person), navigate: true);
     }
 
     public function render()

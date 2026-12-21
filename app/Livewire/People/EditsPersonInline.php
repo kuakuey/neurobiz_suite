@@ -22,8 +22,6 @@ trait EditsPersonInline
 
     public ?int $editOwnerId = null;
 
-    public string $editChatwoot = '';
-
     public string $editChannel = '';
 
     public string $editInbox = '';
@@ -53,7 +51,6 @@ trait EditsPersonInline
         $this->editEmail = $person->email ?? '';
         $this->editSource = $person->source ?: 'manual';
         $this->editOwnerId = $person->owner_id;
-        $this->editChatwoot = $person->chatwoot_contact_id ?? '';
         $this->editChannel = (string) ($profile['channel'] ?? '');
         $this->editInbox = (string) ($profile['inbox_name'] ?? '');
         $this->editCity = (string) ($profile['city'] ?? '');
@@ -87,7 +84,6 @@ trait EditsPersonInline
             'editEmail' => ['nullable', 'email', 'max:255'],
             'editSource' => ['required', 'string', 'max:80'],
             'editOwnerId' => ['nullable', 'integer'],
-            'editChatwoot' => ['nullable', 'string', 'max:64'],
             'editChannel' => ['nullable', 'string', 'max:80'],
             'editInbox' => ['nullable', 'string', 'max:120'],
             'editCity' => ['nullable', 'string', 'max:120'],
@@ -104,7 +100,6 @@ trait EditsPersonInline
             'email' => $data['editEmail'] ?? null,
             'source' => $data['editSource'],
             'owner_id' => $data['editOwnerId'] ?? null,
-            'chatwoot_contact_id' => $data['editChatwoot'] ?? null,
             'notes' => $data['editNotes'] ?? null,
             'profile' => IncomingContact::editableProfile([
                 'channel' => $data['editChannel'] ?? null,
@@ -120,7 +115,7 @@ trait EditsPersonInline
         $matcher = app(PersonMatcher::class);
         $other = $matcher->conflictingPerson($person, $attributes);
         if ($other && $other->id !== $person->id) {
-            $this->addError('editPhone', 'Ese teléfono, correo o contacto de Chatwoot ya pertenece a otra persona.');
+            $this->addError('editPhone', 'Ese teléfono o correo ya pertenece a otra persona.');
 
             return;
         }

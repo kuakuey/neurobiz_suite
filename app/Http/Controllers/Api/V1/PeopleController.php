@@ -24,7 +24,6 @@ class PeopleController extends Controller
                 'email' => $person->email,
                 'source' => $person->source,
                 'owner_id' => $person->owner_id,
-                'chatwoot_contact_id' => $person->chatwoot_contact_id,
                 'notes' => $person->notes,
                 'city' => $person->city,
                 'country' => $person->country,
@@ -66,7 +65,7 @@ class PeopleController extends Controller
 
         if ($other && $other->id !== $person->id) {
             return response()->json([
-                'message' => 'Ese teléfono, correo o contacto de Chatwoot ya pertenece a otra persona.',
+                'message' => 'Ese teléfono o correo ya pertenece a otra persona.',
                 'person_id' => $other->id,
             ], 409);
         }
@@ -92,18 +91,16 @@ class PeopleController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'source' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string'],
-            'identifier' => ['nullable', 'string', 'max:255'],
-            'chatwoot_contact_id' => ['nullable', 'string', 'max:64'],
             'owner_id' => ['nullable', 'integer'],
             'profile' => ['nullable', 'array'],
         ])->validate();
 
-        $hasIdentity = collect(['name', 'phone', 'email', 'chatwoot_contact_id', 'identifier'])
+        $hasIdentity = collect(['name', 'phone', 'email'])
             ->contains(fn (string $key) => filled($validated[$key] ?? null));
 
         if ($requireIdentity && ! $hasIdentity) {
             throw ValidationException::withMessages([
-                'contact' => 'Indica nombre, teléfono, correo o el id de Chatwoot.',
+                'contact' => 'Indica nombre, teléfono o correo.',
             ]);
         }
 

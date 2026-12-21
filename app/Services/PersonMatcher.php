@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\ExternalIdentity;
 use App\Models\Person;
 use App\Support\PhoneNormalizer;
 
@@ -12,24 +11,6 @@ class PersonMatcher
     {
         $phone = PhoneNormalizer::toE164($hints['phone'] ?? $hints['phone_e164'] ?? null);
         $email = isset($hints['email']) ? strtolower(trim((string) $hints['email'])) : null;
-        $identifier = $hints['identifier'] ?? $hints['chatwoot_identifier'] ?? null;
-        $chatwootId = isset($hints['chatwoot_contact_id']) ? (string) $hints['chatwoot_contact_id'] : null;
-
-        if ($chatwootId) {
-            $person = Person::query()->where('chatwoot_contact_id', $chatwootId)->first();
-            if ($person) {
-                return $person;
-            }
-
-            $identity = ExternalIdentity::query()
-                ->where('provider', 'chatwoot')
-                ->where('external_id', $chatwootId)
-                ->first();
-            if ($identity) {
-                return $identity->person;
-            }
-        }
-
         if ($phone) {
             $normalized = PhoneNormalizer::normalized($phone);
             $person = Person::query()
@@ -52,15 +33,11 @@ class PersonMatcher
             }
         }
 
-        if ($identifier) {
-            return Person::query()->where('chatwoot_identifier', $identifier)->first();
-        }
-
         return null;
     }
 
     /**
-     * Otra persona que ya usa el teléfono, el correo o el id de Chatwoot enviados.
+     * Otra persona que ya usa el teléfono o el correo enviados.
      */
     public function conflictingPerson(Person $person, array $attributes): ?Person
     {
@@ -74,10 +51,6 @@ class PersonMatcher
             $lookups[] = ['email' => $email];
         }
 
-        if ($chatwootId = $this->text($attributes, 'chatwoot_contact_id')) {
-            $lookups[] = ['chatwoot_contact_id' => $chatwootId];
-        }
-
         foreach ($lookups as $hints) {
             $match = $this->find($hints);
             if ($match && $match->id !== $person->id) {
@@ -89,22 +62,18 @@ class PersonMatcher
     }
 
     /**
-     * Crea la persona o completa la que ya coincide por Chatwoot, teléfono o correo.
+     * Crea la persona o completa la que ya coincide por teléfono o correo.
      * Un valor en blanco no borra lo que ya estaba guardado.
      */
     public function upsert(array $attributes, ?int $ownerId = null): Person
     {
         $person = $this->find($attributes);
 
-        $chatwootId = $this->text($attributes, 'chatwoot_contact_id') ?? $person?->chatwoot_contact_id;
-
         $payload = [
             'name' => $this->text($attributes, 'name') ?? $person?->name ?? 'Sin nombre',
             'phone_raw' => $this->text($attributes, 'phone', 'phone_raw', 'phone_e164') ?? $person?->phone_raw,
             'email' => $this->text($attributes, 'email') ?? $person?->email,
             'source' => $person?->source ?: ($this->text($attributes, 'source') ?? 'manual'),
-            'chatwoot_contact_id' => $chatwootId,
-            'chatwoot_identifier' => $this->text($attributes, 'identifier', 'chatwoot_identifier') ?? $person?->chatwoot_identifier,
             'notes' => $this->text($attributes, 'notes') ?? $person?->notes,
             'owner_id' => $person?->owner_id ?: $ownerId,
             'profile' => $this->mergeProfile($person?->profile, $attributes['profile'] ?? null),
@@ -114,10 +83,6 @@ class PersonMatcher
             $person->fill($payload)->save();
         } else {
             $person = Person::query()->create($payload);
-        }
-
-        if ($chatwootId) {
-            $this->attachChatwoot($person, $chatwootId);
         }
 
         return $person->refresh();
@@ -149,14 +114,6 @@ class PersonMatcher
             $payload['notes'] = $this->text($attributes, 'notes');
         }
 
-        if (array_key_exists('chatwoot_contact_id', $attributes)) {
-            $payload['chatwoot_contact_id'] = $this->text($attributes, 'chatwoot_contact_id');
-        }
-
-        if ($this->hasAny($attributes, 'identifier', 'chatwoot_identifier')) {
-            $payload['chatwoot_identifier'] = $this->text($attributes, 'identifier', 'chatwoot_identifier');
-        }
-
         if (array_key_exists('owner_id', $attributes)) {
             $payload['owner_id'] = $attributes['owner_id'] ?: null;
         }
@@ -167,36 +124,7 @@ class PersonMatcher
 
         $person->fill($payload)->save();
 
-        if (array_key_exists('chatwoot_contact_id', $payload)) {
-            $this->syncChatwootIdentity($person, $payload['chatwoot_contact_id']);
-        }
-
         return $person->refresh();
-    }
-
-    private function attachChatwoot(Person $person, string $chatwootId): void
-    {
-        ExternalIdentity::query()->updateOrCreate(
-            [
-                'provider' => 'chatwoot',
-                'external_id' => $chatwootId,
-            ],
-            ['person_id' => $person->id]
-        );
-    }
-
-    private function syncChatwootIdentity(Person $person, ?string $chatwootId): void
-    {
-        if ($chatwootId) {
-            $this->attachChatwoot($person, $chatwootId);
-
-            return;
-        }
-
-        ExternalIdentity::query()
-            ->where('person_id', $person->id)
-            ->where('provider', 'chatwoot')
-            ->delete();
     }
 
     private function mergeProfile(?array $current, mixed $incoming, bool $clearEmpty = false): ?array

@@ -50,6 +50,44 @@ class WhatsappConversation extends Model
         return $this->name ?: ($this->phone_e164 ?: '+'.$this->wa_id);
     }
 
+    public function initials(): string
+    {
+        $source = $this->name ?: '';
+        if ($source === '') {
+            return '#';
+        }
+
+        $letters = preg_split('/\s+/u', trim($source), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $first = mb_substr($letters[0] ?? '', 0, 1);
+        $second = count($letters) > 1 ? mb_substr($letters[1], 0, 1) : '';
+
+        return mb_strtoupper($first.$second) ?: '#';
+    }
+
+    /**
+     * Tiempo que queda para responder con texto libre, o null si ya cerró.
+     */
+    public function windowRemaining(): ?string
+    {
+        if (! $this->withinServiceWindow()) {
+            return null;
+        }
+
+        $minutes = (int) now()->diffInMinutes($this->last_inbound_at->copy()->addDay(), false);
+        if ($minutes <= 0) {
+            return null;
+        }
+
+        $hours = intdiv($minutes, 60);
+
+        return $hours > 0 ? $hours.' h '.($minutes % 60).' min' : $minutes.' min';
+    }
+
+    public function isDemo(): bool
+    {
+        return $this->wa_id === 'demo' && $this->whatsapp_account_id === null;
+    }
+
     public function withinServiceWindow(): bool
     {
         return $this->last_inbound_at !== null
@@ -62,6 +100,10 @@ class WhatsappConversation extends Model
             return $query;
         }
 
-        return $query->whereHas('person', fn (Builder $people) => $people->where('owner_id', $user->id));
+        return $query->where(function (Builder $visible) use ($user) {
+            $visible->where(function (Builder $demo) {
+                $demo->where('wa_id', 'demo')->whereNull('whatsapp_account_id');
+            })->orWhereHas('person', fn (Builder $people) => $people->where('owner_id', $user->id));
+        });
     }
 }

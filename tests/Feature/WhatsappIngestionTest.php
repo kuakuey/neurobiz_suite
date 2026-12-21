@@ -141,10 +141,10 @@ class WhatsappIngestionTest extends TestCase
         $this->assertSame(2, Activity::query()->where('person_id', $person->id)->whereNull('external_ref')->count());
     }
 
-    public function test_unassigned_filter_is_visible_to_colaborador_and_can_assign(): void
+    public function test_unassigned_filter_is_visible_to_colaborador(): void
     {
         $service = app(WhatsappIngestionService::class);
-        $result = $service->ingest([
+        $service->ingest([
             'phone' => '0998887766',
             'first_name' => 'Lead libre',
             'result' => 'Necesito que me llamen',
@@ -153,7 +153,6 @@ class WhatsappIngestionTest extends TestCase
 
         $equipo = User::factory()->create(['role' => Role::Equipo]);
         $colaborador = User::factory()->create(['role' => Role::Colaborador, 'name' => 'Colaboradora']);
-        $gestor = User::factory()->create(['role' => Role::Colaborador, 'name' => 'Gestor Norte']);
 
         $this->actingAs($equipo)
             ->get(route('contactos.index'))
@@ -174,17 +173,8 @@ class WhatsappIngestionTest extends TestCase
             ->test(Index::class)
             ->set('filtro', 'sin-asignar')
             ->assertSee('Lead libre')
-            ->assertSee('Asignar')
-            ->set('assignee', [$result['person']->id => $gestor->id])
-            ->call('assignOwner', $result['person']->id)
-            ->assertHasNoErrors();
-
-        $this->assertSame($gestor->id, $result['person']->fresh()->owner_id);
-
-        Livewire::actingAs($colaborador)
-            ->test(Index::class)
-            ->set('filtro', 'sin-asignar')
-            ->assertDontSee('Lead libre');
+            ->assertSee('Ver ficha')
+            ->assertDontSee('Asignar');
     }
 
     public function test_contact_timeline_shows_whatsapp_message_and_manual_opportunity_link(): void

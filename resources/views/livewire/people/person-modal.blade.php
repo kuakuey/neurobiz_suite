@@ -17,11 +17,6 @@
                     <input type="email" wire:model="email" class="mt-1 w-full">
                     @error('email') <span class="field-error block">{{ $message }}</span> @enderror
                 </label>
-                <label class="block md:col-span-2">
-                    <span class="field-label">ID Chatwoot</span>
-                    <input type="text" wire:model="chatwoot_contact_id" placeholder="Opcional. Ej. 1134883351" class="mt-1 w-full">
-                    @error('chatwoot_contact_id') <span class="field-error block">{{ $message }}</span> @enderror
-                </label>
                 <label class="block">
                     <span class="field-label">Canal</span>
                     <input type="text" wire:model="channel" placeholder="WhatsApp, Instagram, Web…" class="mt-1 w-full">
@@ -57,7 +52,7 @@
                 <label class="block">
                     <span class="field-label">Origen</span>
                     <select wire:model="source" class="mt-1 w-full">
-                        @foreach (['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'web' => 'Web', 'diagnostico_gratuito' => 'Diagnóstico gratuito', 'chatwoot' => 'Chatwoot', 'referral' => 'Referido', 'reserva' => 'Reserva'] as $value => $label)
+                        @foreach (['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'web' => 'Web', 'diagnostico_gratuito' => 'Diagnóstico gratuito', 'referral' => 'Referido', 'reserva' => 'Reserva'] as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>

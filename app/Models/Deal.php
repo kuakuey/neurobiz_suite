@@ -25,7 +25,6 @@ class Deal extends Model
         'source',
         'status',
         'lost_reason',
-        'chatwoot_conversation_id',
         'diagnostic_risk_level',
         'diagnostic_result',
         'kpis',

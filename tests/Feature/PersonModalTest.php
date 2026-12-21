@@ -14,14 +14,15 @@ class PersonModalTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_contacts_page_opens_person_modal_instead_of_navigating(): void
+    public function test_contacts_page_does_not_show_new_contact_button(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)
             ->get(route('contactos.index'))
             ->assertOk()
-            ->assertSee('open-person', false)
+            ->assertDontSee('Nuevo Contacto')
+            ->assertDontSee('open-person', false)
             ->assertDontSee(route('people.create'), false);
     }
 
@@ -58,7 +59,7 @@ class PersonModalTest extends TestCase
         $this->assertSame(0, Person::query()->count());
     }
 
-    public function test_list_selects_the_person_saved_from_the_modal(): void
+    public function test_list_shows_the_person_saved_from_the_modal(): void
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['name' => 'Nuevo Contacto', 'owner_id' => $user->id]);
@@ -67,8 +68,9 @@ class PersonModalTest extends TestCase
             ->test(Index::class)
             ->set('q', 'otro')
             ->dispatch('person-saved', id: $person->id)
-            ->assertSet('selected', $person->id)
             ->assertSet('q', '')
-            ->assertSee('Nuevo Contacto');
+            ->assertSee('Nuevo Contacto')
+            ->assertSee('Ver ficha')
+            ->assertSee(route('contactos.show', $person), false);
     }
 }

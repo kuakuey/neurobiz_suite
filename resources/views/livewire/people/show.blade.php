@@ -1,254 +1,499 @@
-<div class="grid gap-6 lg:grid-cols-3" wire:poll.60s.visible>
-    <div class="space-y-4 lg:col-span-2">
-        @if ($person->requiresResponse())
-            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Próxima acción vencida o de hoy, con un mensaje de WhatsApp sin completar.
+@php
+    $editingCard = $this->isEditingPerson($person);
+    $canEdit = (bool) auth()->user()?->canEditPerson($person);
+    $status = $person->crmStatusLabel();
+    $sources = ['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'web' => 'Web', 'diagnostico_gratuito' => 'Diagnóstico gratuito', 'referral' => 'Referido', 'reserva' => 'Reserva'];
+    if ($editingCard && $editSource !== '' && ! array_key_exists($editSource, $sources)) {
+        $sources[$editSource] = $editSource;
+    }
+    $tz = config('app.timezone');
+    $whenLabel = function ($date) use ($tz) {
+        $date = $date->copy()->timezone($tz);
+        if ($date->isToday()) {
+            return 'Hoy, '.$date->format('H:i');
+        }
+        if ($date->isYesterday()) {
+            return 'Ayer, '.$date->format('H:i');
+        }
+
+        return $date->format('d/m/Y, H:i');
+    };
+    $dealStatus = fn ($deal) => match ($deal->status) {
+        'open' => 'En proceso',
+        'won' => 'Ganada',
+        'lost' => 'Perdida',
+        default => $deal->status,
+    };
+    $tabs = [
+        'historial' => 'Historial',
+        'pipeline' => 'Pipeline',
+        'notas' => 'Notas',
+        'documentos' => 'Documentos',
+        'informacion' => 'Información',
+    ];
+    $dots = [
+        'whatsapp' => 'bg-emerald-500',
+        'call' => 'bg-violet-500',
+        'meeting' => 'bg-sky-500',
+        'note' => 'bg-amber-500',
+        'system' => 'bg-teal-500',
+        'task' => 'bg-slate-400',
+    ];
+    $facts = [
+        'Fuente' => $sources[$person->source] ?? $person->sourceLabel(),
+        'Gestor' => $person->owner?->name ?: 'Sin gestor',
+        'Fecha de registro' => $person->created_at?->timezone($tz)->format('d/m/Y') ?: '—',
+        'Empresa' => $person->primaryOrganization()?->name ?: ($person->profileText('company_name') ?: '—'),
+        'País' => $person->country ?: '—',
+        'Ciudad' => $person->city ?: '—',
+    ];
+    $contactType = $person->profileText('contact_type');
+    $contactFields = [
+        'Nombre' => $person->name ?: '—',
+        'Teléfono' => $person->phone_e164 ?: ($person->phone_raw ?: '—'),
+        'Correo' => $person->email ?: '—',
+        'Fuente' => $sources[$person->source] ?? $person->sourceLabel(),
+        'Gestor' => $person->owner?->name ?: 'Sin gestor',
+        'Tipo' => match ($contactType) {
+            'lead' => 'Lead',
+            'customer' => 'Cliente',
+            default => $contactType ?: 'Sin indicar',
+        },
+        'Empresa' => $person->profileText('company_name') ?: ($person->primaryOrganization()?->name ?: '—'),
+        'Ciudad' => $person->city ?: '—',
+        'País' => $person->country ?: '—',
+        'Canal' => $person->profileText('channel') ?: '—',
+        'Bandeja' => $person->profileText('inbox_name') ?: '—',
+        'Etiquetas' => $person->labels() ? implode(', ', $person->labels()) : '—',
+    ];
+@endphp
+
+<div class="app-fill flex flex-col gap-3 overflow-y-auto overscroll-contain lg:overflow-hidden" wire:poll.60s.visible>
+    <nav class="flex shrink-0 items-center gap-1.5 text-xs text-slate-400" aria-label="Miga de pan">
+        <a href="{{ route('deals.index') }}" class="hover:text-violet-700" wire:navigate>CRM</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ route('contactos.index') }}" class="hover:text-violet-700" wire:navigate>Contactos</a>
+        <span aria-hidden="true">/</span>
+        <span class="truncate text-slate-600">{{ $tabs[$tab] ?? 'Historial' }}</span>
+    </nav>
+
+    @if ($person->requiresResponse())
+        <p class="shrink-0 rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Hay una próxima acción pendiente con un WhatsApp sin responder.
+        </p>
+    @endif
+
+    {{-- Cabecera --}}
+    <section class="shrink-0 rounded-2xl border border-violet-100/80 bg-white">
+        <div class="flex items-start gap-3 p-4">
+            <div class="relative shrink-0">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-violet-600 text-sm font-semibold text-white">{{ $person->initials() }}</span>
+                @if ($canEdit && ! $editingCard)
+                    <button type="button" wire:click="startPersonEdit({{ $person->id }})" class="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-white bg-white text-slate-500 shadow-sm hover:text-violet-700" title="Editar" aria-label="Editar">
+                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                @endif
             </div>
-        @endif
-        @php
-            $editingCard = $this->isEditingPerson($person);
-            $status = $person->crmStatusLabel();
-            $isClientBadge = $status === 'Cliente';
-            $sources = ['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'web' => 'Web', 'diagnostico_gratuito' => 'Diagnóstico gratuito', 'chatwoot' => 'Chatwoot', 'referral' => 'Referido', 'reserva' => 'Reserva'];
-            if ($editingCard && $editSource !== '' && ! array_key_exists($editSource, $sources)) {
-                $sources[$editSource] = $editSource;
-            }
-        @endphp
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                    @if ($editingCard)
-                        <input type="text" wire:model="editName" aria-label="Nombre" class="w-full rounded-lg border-slate-300 text-sm font-semibold text-navy">
-                        @error('editName') <p class="field-error">{{ $message }}</p> @enderror
-                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                            <input type="text" wire:model="editPhone" aria-label="Teléfono" placeholder="Teléfono" class="w-full rounded-lg border-slate-300 text-sm">
-                            <input type="email" wire:model="editEmail" aria-label="Correo" placeholder="Correo" class="w-full rounded-lg border-slate-300 text-sm">
-                        </div>
-                        @error('editPhone') <p class="field-error">{{ $message }}</p> @enderror
-                        @error('editEmail') <p class="field-error">{{ $message }}</p> @enderror
-                    @else
-                        <h2 class="text-xl font-semibold text-navy">{{ $person->name }}</h2>
-                        <p class="text-sm text-slate-500">{{ $person->phone_e164 ?: 'Sin teléfono' }} · {{ $person->email ?: 'Sin email' }}</p>
-                        @if ($whatsappConversation)
-                            <a href="{{ route('whatsapp.inbox', ['conversacion' => $whatsappConversation->id]) }}" class="mt-2 inline-block text-sm font-medium text-teal-700 hover:underline" wire:navigate>Ver chat de WhatsApp</a>
-                        @endif
-                    @endif
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="truncate text-lg font-semibold text-navy" title="{{ $person->name }}">{{ $person->name }}</h1>
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $status === 'Cliente' ? 'bg-emerald-100 text-emerald-800' : 'bg-violet-100 text-violet-800' }}">{{ $status }}</span>
                 </div>
-                <div class="flex shrink-0 items-center gap-2">
-                    <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $isClientBadge ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-600' }}">
-                        {{ $status }}
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+                    <span class="inline-flex items-center gap-1.5">
+                        <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M7 4h3l2 4-2 1a12 12 0 0 0 5 5l1-2 4 2v3a2 2 0 0 1-2 2A16 16 0 0 1 5 6a2 2 0 0 1 2-2Z"/></svg>
+                        {{ $person->phone_e164 ?: 'Sin teléfono' }}
                     </span>
-                    @if (auth()->user()?->canEditPerson($person) && ! $editingCard)
-                        <button type="button" wire:click="startPersonEdit({{ $person->id }})" class="btn-icon hover:border-teal-300 hover:text-teal-700" title="Editar" aria-label="Editar">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                            </svg>
-                        </button>
-                    @endif
+                    <span class="inline-flex min-w-0 items-center gap-1.5">
+                        <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16v12H4z"/><path stroke-linecap="round" d="m4 7 8 6 8-6"/></svg>
+                        <span class="truncate">{{ $person->email ?: 'Sin email' }}</span>
+                    </span>
                 </div>
             </div>
-            <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                    <dt class="text-slate-500">Fuente</dt>
-                    @if ($editingCard)
-                        <dd class="mt-1">
-                            <select wire:model="editSource" aria-label="Fuente" class="w-full rounded-lg border-slate-300 text-sm">
-                                @foreach ($sources as $value => $label)
-                                    <option value="{{ $value }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </dd>
-                    @else
-                        <dd>{{ $person->sourceLabel() }}</dd>
+        </div>
+
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-violet-50 px-4 py-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+            @foreach ($facts as $label => $value)
+                <div class="min-w-0">
+                    <dt class="text-[11px] text-slate-400">{{ $label }}</dt>
+                    <dd class="mt-0.5 truncate font-medium text-slate-700" title="{{ $value }}">{{ $value }}</dd>
+                </div>
+            @endforeach
+        </dl>
+
+        @if ($canAssign && ! $person->owner_id)
+            <form wire:submit="assignOwner" class="flex flex-wrap items-center gap-2 border-t border-violet-50 px-4 py-3">
+                <select wire:model="assigneeId" aria-label="Elegir gestor" class="!pr-8 text-sm">
+                    <option value="">Elegir gestor</option>
+                    @foreach ($users as $user)
+                        <option value="{{ $user->id }}">{{ $user->name }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-primary btn-sm">Asignar</button>
+                @if ($assignError)
+                    <p class="text-xs text-red-600">{{ $assignError }}</p>
+                @endif
+            </form>
+        @endif
+    </section>
+
+    <div class="flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+            {{-- Historial / pestañas --}}
+            <section class="flex min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-violet-100/80 bg-white lg:min-h-0">
+                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-violet-50 px-2">
+                    <div class="flex min-w-0 overflow-x-auto">
+                        @foreach ($tabs as $key => $label)
+                            <button
+                                type="button"
+                                wire:click="$set('tab', '{{ $key }}')"
+                                class="shrink-0 border-b-2 px-3 py-2.5 text-sm {{ $tab === $key ? 'border-violet-600 font-medium text-violet-700' : 'border-transparent text-slate-400 hover:text-slate-700' }}"
+                            >{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    @if ($tab === 'historial')
+                        <select wire:model.live="historyRange" aria-label="Periodo del historial" class="my-1.5 mr-1 shrink-0 !w-auto !py-1 !pr-7 !text-xs">
+                            <option value="30d">30 días</option>
+                            <option value="6m">6 meses</option>
+                            <option value="all">Todo</option>
+                        </select>
                     @endif
                 </div>
-                <div>
-                    <dt class="text-slate-500">Chatwoot</dt>
-                    @if ($editingCard)
-                        <dd class="mt-1"><input type="text" wire:model="editChatwoot" aria-label="Chatwoot" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    @else
-                        <dd>{{ $person->chatwoot_contact_id ?: '—' }}</dd>
-                    @endif
-                </div>
-                <div>
-                    <dt class="text-slate-500">Gestor</dt>
-                    <dd>
-                        @if ($editingCard && $editors->isNotEmpty())
-                            <select wire:model="editOwnerId" aria-label="Gestor" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                                <option value="">Sin gestor</option>
-                                @foreach ($editors as $editor)
-                                    <option value="{{ $editor->id }}">{{ $editor->name }}</option>
-                                @endforeach
-                            </select>
+
+                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+                    @if ($tab === 'historial')
+                        <div class="mb-4">
+                            <h2 class="text-sm font-semibold text-navy">Historial de actividades</h2>
+                            <p class="text-xs text-slate-400">Interacciones con este contacto.</p>
+                        </div>
+                        <ol>
+                            @forelse ($timeline as $item)
+                                <li class="relative border-l border-violet-100 pb-5 pl-5 last:pb-0">
+                                    <span class="absolute -left-[4px] top-1.5 h-2 w-2 rounded-full {{ $dots[$item['tone']] ?? $dots['task'] }}" aria-hidden="true"></span>
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            @if ($item['href'])
+                                                <a href="{{ $item['href'] }}" class="text-sm font-medium text-navy hover:text-violet-700" wire:navigate>{{ $item['title'] }}</a>
+                                            @else
+                                                <p class="text-sm font-medium text-navy">{{ $item['title'] }}</p>
+                                            @endif
+                                            @if ($item['body'])
+                                                <p class="mt-0.5 whitespace-pre-line text-sm text-slate-500">{{ $item['body'] }}</p>
+                                            @endif
+                                            <p class="mt-1 text-[11px] text-slate-400">{{ $item['badge'] }}</p>
+                                        </div>
+                                        <time class="shrink-0 text-xs text-slate-400">{{ $whenLabel($item['at']) }}</time>
+                                    </div>
+                                </li>
+                            @empty
+                                <li class="text-sm text-slate-400">Sin actividades en este periodo.</li>
+                            @endforelse
+                        </ol>
+                    @elseif ($tab === 'pipeline')
+                        <div class="mb-3 flex items-center justify-between gap-2">
+                            <h2 class="text-sm font-semibold text-navy">Oportunidades</h2>
+                            <a href="{{ route('deals.create', ['person_id' => $person->id]) }}" class="text-xs font-medium text-violet-700 hover:underline" wire:navigate>Crear</a>
+                        </div>
+                        <ul class="divide-y divide-violet-50 text-sm">
+                            @forelse ($person->deals->sortByDesc('updated_at') as $deal)
+                                <li class="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+                                    <a href="{{ route('deals.show', $deal) }}" class="min-w-0 truncate font-medium text-navy hover:text-violet-700" wire:navigate>{{ $deal->title }}</a>
+                                    <span class="shrink-0 text-xs text-slate-400">{{ $deal->stage?->name ?: 'Sin etapa' }} · {{ $dealStatus($deal) }}</span>
+                                </li>
+                            @empty
+                                <li class="text-sm text-slate-400">Sin oportunidades.</li>
+                            @endforelse
+                        </ul>
+                    @elseif ($tab === 'notas')
+                        @if ($person->notes)
+                            <p class="whitespace-pre-line text-sm leading-relaxed text-slate-600">{{ $person->notes }}</p>
                         @else
-                            {{ $person->owner?->name ?: 'Sin gestor' }}
-                            @if ($canAssign && ! $person->owner_id && ! $editingCard)
-                                <form wire:submit="assignOwner" class="mt-2 flex flex-wrap items-center gap-2">
-                                    <select wire:model="assigneeId" class="rounded-lg border-slate-300 text-xs">
-                                        <option value="">Elegir gestor</option>
-                                        @foreach ($users as $user)
-                                            <option value="{{ $user->id }}">{{ $user->name }}</option>
+                            <p class="text-sm text-slate-400">Sin notas.</p>
+                        @endif
+                        @if ($person->labels())
+                            <div class="mt-3 flex flex-wrap gap-1.5">
+                                @foreach ($person->labels() as $label)
+                                    <span class="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] text-violet-700">{{ $label }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                    @elseif ($tab === 'documentos')
+                        <p class="text-sm text-slate-400">Sin documentos.</p>
+                    @elseif ($editingCard)
+                        <form wire:submit="savePersonEdit" class="space-y-4">
+                            <div class="grid gap-4 text-sm sm:grid-cols-2">
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Nombre</span>
+                                    <input type="text" wire:model="editName" class="w-full">
+                                    @error('editName') <span class="field-error block">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Teléfono</span>
+                                    <input type="text" wire:model="editPhone" class="w-full">
+                                    @error('editPhone') <span class="field-error block">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Correo</span>
+                                    <input type="email" wire:model="editEmail" class="w-full">
+                                    @error('editEmail') <span class="field-error block">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Fuente</span>
+                                    <select wire:model="editSource" class="w-full !pr-8">
+                                        @foreach ($sources as $value => $label)
+                                            <option value="{{ $value }}">{{ $label }}</option>
                                         @endforeach
                                     </select>
-                                    <button class="rounded-lg bg-navy px-2 py-1 text-xs text-white">Asignar</button>
-                                </form>
-                                @if ($assignError)
-                                    <p class="mt-1 text-xs text-red-600">{{ $assignError }}</p>
+                                </label>
+                                @if ($editors->isNotEmpty())
+                                    <label class="min-w-0 space-y-1">
+                                        <span class="block text-[11px] text-slate-400">Gestor</span>
+                                        <select wire:model="editOwnerId" class="w-full !pr-8">
+                                            <option value="">Sin gestor</option>
+                                            @foreach ($editors as $editor)
+                                                <option value="{{ $editor->id }}">{{ $editor->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                @else
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] text-slate-400">Gestor</p>
+                                        <p class="mt-0.5 text-slate-700">{{ $person->owner?->name ?: 'Sin gestor' }}</p>
+                                    </div>
                                 @endif
-                            @endif
-                        @endif
-                    </dd>
-                </div>
-                <div><dt class="text-slate-500">Próxima acción</dt><dd>{{ $person->next_action ?: '—' }}</dd></div>
-                <div><dt class="text-slate-500">Fecha</dt><dd>{{ $person->next_action_at?->format('d/m/Y H:i') ?: '—' }}</dd></div>
-                <div class="col-span-2"><dt class="text-slate-500">Empresas</dt><dd>{{ $person->organizations->pluck('name')->join(', ') ?: '—' }}</dd></div>
-                <div>
-                    <dt class="text-slate-500">Ciudad</dt>
-                    @if ($editingCard)
-                        <dd class="mt-1"><input type="text" wire:model="editCity" aria-label="Ciudad" class="w-full rounded-lg border-slate-300 text-sm"></dd>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Tipo</span>
+                                    <select wire:model="editContactType" class="w-full !pr-8">
+                                        <option value="">Sin indicar</option>
+                                        <option value="lead">Lead</option>
+                                        <option value="customer">Cliente</option>
+                                    </select>
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Empresa</span>
+                                    <input type="text" wire:model="editCompany" class="w-full">
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Ciudad</span>
+                                    <input type="text" wire:model="editCity" class="w-full">
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">País</span>
+                                    <input type="text" wire:model="editCountry" class="w-full">
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Canal</span>
+                                    <input type="text" wire:model="editChannel" class="w-full">
+                                </label>
+                                <label class="min-w-0 space-y-1">
+                                    <span class="block text-[11px] text-slate-400">Bandeja</span>
+                                    <input type="text" wire:model="editInbox" class="w-full">
+                                </label>
+                                <label class="min-w-0 space-y-1 sm:col-span-2">
+                                    <span class="block text-[11px] text-slate-400">Etiquetas</span>
+                                    <input type="text" wire:model="editLabels" class="w-full" placeholder="bot_activado, interesado">
+                                </label>
+                                <label class="min-w-0 space-y-1 sm:col-span-2">
+                                    <span class="block text-[11px] text-slate-400">Notas</span>
+                                    <textarea wire:model="editNotes" rows="3" class="w-full"></textarea>
+                                </label>
+                            </div>
+                            <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                                <div>
+                                    <dt class="text-[11px] text-slate-400">Próxima acción</dt>
+                                    <dd class="mt-0.5 text-slate-700">{{ $person->next_action ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[11px] text-slate-400">Fecha de la acción</dt>
+                                    <dd class="mt-0.5 text-slate-700">{{ $person->next_action_at?->timezone($tz)->format('d/m/Y H:i') ?: '—' }}</dd>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <dt class="text-[11px] text-slate-400">Empresas</dt>
+                                    <dd class="mt-0.5 text-slate-700">{{ $person->organizations->pluck('name')->join(', ') ?: '—' }}</dd>
+                                </div>
+                                @foreach ($person->originFacts() as $label => $value)
+                                    @continue(in_array($label, ['Canal', 'Bandeja', 'Tipo', 'Ciudad', 'País', 'Empresa que indica', 'Etiquetas'], true))
+                                    <div class="min-w-0 {{ mb_strlen($value) > 48 ? 'sm:col-span-2' : '' }}">
+                                        <dt class="text-[11px] text-slate-400">{{ $label }}</dt>
+                                        <dd class="mt-0.5 break-words text-slate-700">{{ $value }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" wire:click="cancelPersonEdit" class="btn btn-secondary btn-sm">Cancelar</button>
+                                <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                            </div>
+                        </form>
                     @else
-                        <dd>{{ $person->city ?: '—' }}</dd>
+                        <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                            @foreach ($contactFields as $label => $value)
+                                <div class="min-w-0">
+                                    <dt class="text-[11px] text-slate-400">{{ $label }}</dt>
+                                    <dd class="mt-0.5 break-words text-slate-700">{{ $value }}</dd>
+                                </div>
+                            @endforeach
+                            <div class="sm:col-span-2">
+                                <dt class="text-[11px] text-slate-400">Notas</dt>
+                                <dd class="mt-0.5 whitespace-pre-line text-slate-700">{{ $person->notes ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[11px] text-slate-400">Próxima acción</dt>
+                                <dd class="mt-0.5 text-slate-700">{{ $person->next_action ?: '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[11px] text-slate-400">Fecha de la acción</dt>
+                                <dd class="mt-0.5 text-slate-700">{{ $person->next_action_at?->timezone($tz)->format('d/m/Y H:i') ?: '—' }}</dd>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <dt class="text-[11px] text-slate-400">Empresas</dt>
+                                <dd class="mt-0.5 text-slate-700">{{ $person->organizations->pluck('name')->join(', ') ?: '—' }}</dd>
+                            </div>
+                            @foreach ($person->originFacts() as $label => $value)
+                                @continue(in_array($label, ['Canal', 'Bandeja', 'Tipo', 'Ciudad', 'País', 'Empresa que indica', 'Etiquetas'], true))
+                                <div class="min-w-0 {{ mb_strlen($value) > 48 ? 'sm:col-span-2' : '' }}">
+                                    <dt class="text-[11px] text-slate-400">{{ $label }}</dt>
+                                    <dd class="mt-0.5 break-words text-slate-700">{{ $value }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
                     @endif
                 </div>
-                <div>
-                    <dt class="text-slate-500">País</dt>
-                    @if ($editingCard)
-                        <dd class="mt-1"><input type="text" wire:model="editCountry" aria-label="País" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    @else
-                        <dd>{{ $person->country ?: '—' }}</dd>
-                    @endif
-                </div>
-                @foreach ($person->originFacts() as $label => $value)
-                    @continue(in_array($label, ['Etiquetas', 'Ciudad', 'País'], true))
-                    @continue($editingCard && in_array($label, ['Canal', 'Bandeja', 'Tipo', 'Empresa que indica'], true))
-                    <div class="{{ mb_strlen($value) > 48 ? 'col-span-2' : '' }}">
-                        <dt class="text-slate-500">{{ $label }}</dt>
-                        <dd>{{ $value }}</dd>
-                    </div>
-                @endforeach
-                @if ($editingCard)
-                    <div>
-                        <dt class="text-slate-500">Canal</dt>
-                        <dd class="mt-1"><input type="text" wire:model="editChannel" aria-label="Canal" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    </div>
-                    <div>
-                        <dt class="text-slate-500">Bandeja</dt>
-                        <dd class="mt-1"><input type="text" wire:model="editInbox" aria-label="Bandeja" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    </div>
-                    <div>
-                        <dt class="text-slate-500">Tipo</dt>
-                        <dd class="mt-1">
-                            <select wire:model="editContactType" aria-label="Tipo" class="w-full rounded-lg border-slate-300 text-sm">
-                                <option value="">Sin indicar</option>
-                                <option value="lead">Lead</option>
-                                <option value="customer">Cliente</option>
-                            </select>
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-slate-500">Empresa que indica</dt>
-                        <dd class="mt-1"><input type="text" wire:model="editCompany" aria-label="Empresa que indica" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    </div>
-                    <div class="col-span-2">
-                        <dt class="text-slate-500">Etiquetas</dt>
-                        <dd class="mt-1"><input type="text" wire:model="editLabels" aria-label="Etiquetas" placeholder="bot_activado, interesado" class="w-full rounded-lg border-slate-300 text-sm"></dd>
-                    </div>
-                    <div class="col-span-2">
-                        <dt class="text-slate-500">Notas</dt>
-                        <dd class="mt-1"><textarea wire:model="editNotes" aria-label="Notas" rows="3" class="w-full rounded-lg border-slate-300 text-sm"></textarea></dd>
-                    </div>
-                @endif
-            </dl>
-            @if (! $editingCard && $person->labels())
-                <div class="mt-4 flex flex-wrap gap-2">
-                    @foreach ($person->labels() as $label)
-                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">{{ $label }}</span>
-                    @endforeach
-                </div>
-            @endif
-            @if (! $editingCard && $person->notes)
-                <p class="mt-4 whitespace-pre-line text-sm text-slate-700">{{ $person->notes }}</p>
-            @endif
-            @if ($editingCard)
-                <div class="mt-4 flex flex-wrap gap-2">
-                    <button type="button" wire:click="savePersonEdit" class="btn btn-primary btn-sm">Guardar</button>
-                    <button type="button" wire:click="cancelPersonEdit" class="btn btn-secondary btn-sm">Cancelar</button>
-                </div>
-            @endif
-        </section>
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div class="mb-3 flex items-center justify-between gap-3">
-                <h3 class="font-semibold">Reuniones</h3>
-                <a href="{{ route('agenda.meetings') }}" class="text-sm text-teal-700" wire:navigate>Agenda</a>
-            </div>
-            <ul class="divide-y divide-slate-100 text-sm">
-                @forelse ($person->meetings->take(6) as $meeting)
-                    <li class="flex justify-between gap-3 py-2">
-                        @if ($meeting->user_id === auth()->id())
-                            <a href="{{ route('agenda.meetings.show', $meeting) }}" wire:navigate class="font-medium hover:text-teal-700">{{ $meeting->title }}</a>
-                        @else
-                            <span class="font-medium">{{ $meeting->title }}</span>
-                        @endif
-                        <span class="text-slate-500">{{ $meeting->localStart()->format('d/m H:i') }} · {{ $meeting->status->label() }}</span>
-                    </li>
-                @empty
-                    <li class="py-4 text-slate-500">Sin reuniones registradas.</li>
-                @endforelse
-            </ul>
-        </section>
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div class="mb-3 flex items-center justify-between gap-3">
-                <h3 class="font-semibold">Oportunidades</h3>
-                <a href="{{ route('deals.create', ['person_id' => $person->id]) }}" class="rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700" wire:navigate>Crear oportunidad</a>
-            </div>
-            <ul class="divide-y divide-slate-100 text-sm">
-                @forelse ($person->deals as $deal)
-                    <li class="flex justify-between py-2">
-                        <a href="{{ route('deals.show', $deal) }}" wire:navigate class="font-medium hover:text-teal-700">{{ $deal->title }}</a>
-                        <span>{{ $deal->stage?->name }} · {{ $deal->status }}</span>
-                    </li>
-                @empty
-                    <li class="py-4 text-slate-500">Sin oportunidades. Puedes crear una manualmente.</li>
-                @endforelse
-            </ul>
-        </section>
-    </div>
-    <aside class="space-y-4">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="mb-3 font-semibold">Nueva actividad</h3>
-            <form wire:submit="addActivity" class="space-y-3">
-                <select wire:model="taskType" class="w-full rounded-lg border-slate-300 text-sm">
-                    <option value="task">Tarea</option>
-                    <option value="call">Llamada</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="meeting">Reunión</option>
-                    <option value="note">Nota</option>
-                </select>
-                <input type="text" wire:model="taskTitle" placeholder="Título" class="w-full rounded-lg border-slate-300 text-sm">
-                <input type="datetime-local" wire:model="taskDue" class="w-full rounded-lg border-slate-300 text-sm">
-                <button class="w-full rounded-lg bg-navy py-2 text-sm text-white">Guardar</button>
-            </form>
-        </section>
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="mb-3 font-semibold">Historial</h3>
-            <ul class="space-y-3 text-sm">
-                @forelse ($person->activities->sortByDesc('created_at') as $activity)
-                    <li class="border-l-2 border-slate-200 pl-3">
-                        <div class="font-medium">{{ $activity->title }}</div>
-                        <div class="text-xs text-slate-500">
-                            {{ $activity->channel?->name ?? $activity->type }}
-                            · {{ $activity->created_at?->format('d/m/Y H:i') }}
-                            · {{ $activity->user?->name ?: 'Sin gestor' }}
+            </section>
+
+            {{-- Panel derecho --}}
+            <aside class="flex shrink-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+                <section class="shrink-0 rounded-2xl border border-violet-100/80 bg-white p-4">
+                    <h2 class="text-sm font-semibold text-navy">Resumen</h2>
+                    <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-xl bg-slate-50 px-1 py-2.5">
+                            <p class="text-base font-semibold text-navy">{{ $activityCount }}</p>
+                            <p class="text-[10px] leading-tight text-slate-400">Actividades</p>
                         </div>
-                        @if ($activity->body)
-                            <p class="mt-1 whitespace-pre-line text-slate-700">{{ $activity->body }}</p>
+                        <div class="rounded-xl bg-slate-50 px-1 py-2.5">
+                            <p class="text-base font-semibold text-navy">{{ $dealCount }}</p>
+                            <p class="text-[10px] leading-tight text-slate-400">Oportunidades</p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 px-1 py-2.5">
+                            <p class="text-base font-semibold text-navy">{{ $openDealCount }}</p>
+                            <p class="text-[10px] leading-tight text-slate-400">En proceso</p>
+                        </div>
+                    </div>
+                    @if ($featuredDeal)
+                        <a href="{{ route('deals.show', $featuredDeal) }}" class="mt-3 flex items-center justify-between gap-2 border-t border-violet-50 pt-3" wire:navigate>
+                            <span class="min-w-0">
+                                <span class="block truncate text-sm font-medium text-navy">{{ $featuredDeal->title }}</span>
+                                <span class="text-xs text-slate-400">{{ $featuredDeal->amount ? '$'.number_format((float) $featuredDeal->amount, 2) : 'Sin monto' }} · {{ $dealStatus($featuredDeal) }}</span>
+                            </span>
+                            <svg class="h-4 w-4 shrink-0 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
+                        </a>
+                    @endif
+                </section>
+
+                <section class="shrink-0 rounded-2xl border border-violet-100/80 bg-white p-4">
+                    <h2 class="mb-2 text-sm font-semibold text-navy">Acciones rápidas</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="{{ route('whatsapp.inbox', $whatsappConversation ? ['conversacion' => $whatsappConversation->id] : []) }}" class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-2 py-3 text-center text-xs font-medium text-emerald-800 hover:bg-emerald-100" wire:navigate>
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2A8.3 8.3 0 0 0 4.8 15.4L4 20l4.7-.8A8.3 8.3 0 1 0 12 3.2Zm4.7 11.7c-.2.5-1.1.9-1.5 1-.4 0-.8.2-2.6-.5-2.2-.9-3.6-3.1-3.7-3.3-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.2.6-.2h.4c.1 0 .3 0 .5.4l.7 1.7c.1.2 0 .4-.1.5l-.3.4c-.1.1-.3.3-.1.5.1.2.6 1 1.3 1.6 1 .9 1.8 1.1 2 1.2.2.1.4.1.5-.1l.7-.8c.2-.2.3-.2.5-.1l1.6.8c.2.1.4.2.4.3 0 .1 0 .6-.2 1.1Z"/></svg>
+                            WhatsApp
+                        </a>
+                        @if ($canEdit)
+                            <button type="button" wire:click="openActivityModal" class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-2 py-3 text-xs font-medium text-amber-800 hover:bg-amber-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M8 7h8M8 12h8M8 17h5"/><path stroke-linecap="round" d="M5 4h14v16H5z"/></svg>
+                                Agregar al historial
+                            </button>
+                            <button type="button" wire:click="openDealModal" class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-2 py-3 text-xs font-medium text-violet-800 hover:bg-violet-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h5v12H4zM10 6h5v8h-5zM16 6h4v5h-4z"/></svg>
+                                Pipeline
+                            </button>
                         @endif
-                    </li>
-                @empty
-                    <li class="text-slate-500">Sin actividades.</li>
-                @endforelse
-            </ul>
-        </section>
-    </aside>
+                        <a href="{{ route('agenda.meetings') }}" class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-sky-50 px-2 py-3 text-center text-xs font-medium text-sky-800 hover:bg-sky-100" wire:navigate>
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path stroke-linecap="round" d="M8 3.5v3M16 3.5v3M4 10h16"/></svg>
+                            Reunión
+                        </a>
+                    </div>
+                </section>
+            </aside>
+        </div>
+
+    @if ($canEdit && $crmModal === 'activity')
+        @teleport('body')
+            <x-modal
+                title="Agregar al historial"
+                subtitle="Queda registrado en la ficha del contacto."
+                close="closeCrmModal"
+                form="saveActivity"
+                size="md"
+            >
+                <label class="block">
+                    <span class="field-label">Tipo</span>
+                    <select wire:model="activityType" class="mt-1 w-full !pr-8">
+                        <option value="note">Nota</option>
+                        <option value="task">Tarea</option>
+                        <option value="call">Llamada</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="meeting">Reunión</option>
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="field-label">Descripción</span>
+                    <textarea wire:model="activityTitle" rows="3" class="mt-1 w-full" placeholder="Qué pasó o qué hay que hacer"></textarea>
+                    @error('activityTitle') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="field-label">Fecha <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="datetime-local" wire:model="activityDue" class="mt-1 w-full">
+                </label>
+                <x-slot:footer>
+                    <button type="button" wire:click="closeCrmModal" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar en historial</button>
+                </x-slot:footer>
+            </x-modal>
+        @endteleport
+    @endif
+
+    @if ($canEdit && $crmModal === 'deal')
+        @teleport('body')
+            <x-modal
+                title="Crear en pipeline"
+                subtitle="Abre una oportunidad vinculada a este contacto."
+                close="closeCrmModal"
+                form="saveDeal"
+                size="md"
+            >
+                <label class="block">
+                    <span class="field-label">Título</span>
+                    <input type="text" wire:model="dealTitle" class="mt-1 w-full">
+                    @error('dealTitle') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="field-label">Pipeline</span>
+                        <select wire:model.live="dealPipelineId" class="mt-1 w-full !pr-8">
+                            @foreach ($pipelines as $pipeline)
+                                <option value="{{ $pipeline->id }}">{{ $pipeline->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('dealPipelineId') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="field-label">Etapa</span>
+                        <select wire:model="dealStageId" class="mt-1 w-full !pr-8">
+                            @foreach ($dealStages as $stage)
+                                <option value="{{ $stage->id }}">{{ $stage->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('dealStageId') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                </div>
+                <label class="block">
+                    <span class="field-label">Monto <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">
+                    @error('dealAmount') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <x-slot:footer>
+                    <button type="button" wire:click="closeCrmModal" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Crear oportunidad</button>
+                </x-slot:footer>
+            </x-modal>
+        @endteleport
+    @endif
 </div>

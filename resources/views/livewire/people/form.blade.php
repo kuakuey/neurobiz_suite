@@ -16,11 +16,6 @@
                 <input type="email" wire:model="email" class="w-full rounded-lg border-slate-300 text-sm">
             </div>
         </div>
-        <div>
-            <label class="mb-1 block text-sm font-medium">ID Chatwoot</label>
-            <input type="text" wire:model="chatwoot_contact_id" placeholder="Opcional. Ej. 1134883351" class="w-full rounded-lg border-slate-300 text-sm">
-            @error('chatwoot_contact_id') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-        </div>
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
                 <label class="mb-1 block text-sm font-medium">Canal</label>
@@ -59,7 +54,7 @@
             <div>
                 <label class="mb-1 block text-sm font-medium">Origen</label>
                 <select wire:model="source" class="w-full rounded-lg border-slate-300 text-sm">
-                    @foreach (['manual'=>'Manual','whatsapp'=>'WhatsApp','web'=>'Web','diagnostico_gratuito'=>'Diagnóstico gratuito','chatwoot'=>'Chatwoot','referral'=>'Referido','reserva'=>'Reserva'] + ($source !== '' && ! in_array($source, ['manual','whatsapp','web','diagnostico_gratuito','chatwoot','referral','reserva'], true) ? [$source => $source] : []) as $value => $label)
+                    @foreach (['manual'=>'Manual','whatsapp'=>'WhatsApp','web'=>'Web','diagnostico_gratuito'=>'Diagnóstico gratuito','referral'=>'Referido','reserva'=>'Reserva'] + ($source !== '' && ! in_array($source, ['manual','whatsapp','web','diagnostico_gratuito','referral','reserva'], true) ? [$source => $source] : []) as $value => $label)
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>

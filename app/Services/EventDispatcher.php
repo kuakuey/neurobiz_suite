@@ -13,6 +13,7 @@ class EventDispatcher
         $event = OutboundEvent::query()->create([
             'event_id' => (string) Str::uuid(),
             'type' => $type,
+            'destination' => 'n8n',
             'payload' => array_merge($payload, [
                 'occurred_at' => now()->toIso8601String(),
             ]),

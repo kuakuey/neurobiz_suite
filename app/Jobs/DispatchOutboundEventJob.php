@@ -27,16 +27,17 @@ class DispatchOutboundEventJob implements ShouldQueue
             return;
         }
 
-        $integration = Integration::active('n8n');
+        $destination = $this->event->destination ?: 'n8n';
+        $integration = Integration::active($destination);
         if (! $integration) {
-            $this->event->markFailed('Integración n8n inactiva o no configurada');
+            $this->event->markFailed('Integración '.$destination.' inactiva o no configurada');
 
             return;
         }
 
         $url = $integration->credential('webhook_url') ?: $integration->base_url;
         if (! $url) {
-            $this->event->markFailed('URL de webhook n8n vacía');
+            $this->event->markFailed('URL de webhook vacía');
 
             return;
         }

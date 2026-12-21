@@ -3,7 +3,6 @@
 namespace App\Observers;
 
 use App\Models\Deal;
-use App\Services\Chatwoot\ChatwootSyncService;
 use App\Services\EventDispatcher;
 
 class DealObserver
@@ -12,7 +11,6 @@ class DealObserver
 
     public function __construct(
         private EventDispatcher $dispatcher,
-        private ChatwootSyncService $chatwoot,
     ) {
     }
 
@@ -20,7 +18,6 @@ class DealObserver
     {
         $deal->loadMissing(['person', 'stage', 'offering', 'owner']);
         $this->dispatcher->dispatch('deal.created', $this->payload($deal));
-        $this->chatwoot->syncDeal($deal);
     }
 
     public function updated(Deal $deal): void
@@ -40,10 +37,6 @@ class DealObserver
         if ($deal->wasChanged('status') && $deal->status === 'lost') {
             $this->dispatcher->dispatch('deal.lost', $this->payload($deal));
         }
-
-        if ($deal->wasChanged(['stage_id', 'status', 'title', 'amount'])) {
-            $this->chatwoot->syncDeal($deal);
-        }
     }
 
     private function payload(Deal $deal): array
@@ -60,7 +53,6 @@ class DealObserver
                 'person_id' => $deal->person_id,
                 'organization_id' => $deal->organization_id,
                 'owner_id' => $deal->owner_id,
-                'chatwoot_conversation_id' => $deal->chatwoot_conversation_id,
             ],
             'person' => $deal->person ? [
                 'id' => $deal->person->id,

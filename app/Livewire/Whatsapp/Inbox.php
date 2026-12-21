@@ -2,8 +2,12 @@
 
 namespace App\Livewire\Whatsapp;
 
+use App\Models\Activity;
+use App\Models\Pipeline;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
+use App\Services\DealService;
+use App\Services\Whatsapp\WhatsappDemo;
 use App\Services\Whatsapp\WhatsappInboxService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -20,12 +24,37 @@ class Inbox extends Component
 
     public string $draft = '';
 
+    public string $search = '';
+
+    public ?string $crmModal = null;
+
+    public string $activityTitle = '';
+
+    public string $activityType = 'note';
+
+    public ?string $activityDue = null;
+
+    public string $dealTitle = '';
+
+    public ?string $dealAmount = null;
+
+    public ?int $dealPipelineId = null;
+
+    public ?int $dealStageId = null;
+
     public function mount(): void
     {
         $requested = request()->integer('conversacion');
         if ($requested > 0 && $this->findVisible($requested)) {
             $this->selected = $requested;
             $this->markRead($requested);
+
+            return;
+        }
+
+        if (! $this->whatsappConnected()) {
+            $demo = app(WhatsappDemo::class)->ensure(auth()->user());
+            $this->selected = $demo->id;
         }
     }
 
@@ -70,6 +99,13 @@ class Inbox extends Component
             'draft.required' => 'Escribe un mensaje.',
         ]);
 
+        if ($conversation->isDemo()) {
+            app(WhatsappDemo::class)->reply($conversation, auth()->user(), $this->draft);
+            $this->draft = '';
+
+            return;
+        }
+
         try {
             $inbox->sendText($conversation, auth()->user(), $this->draft);
         } catch (RuntimeException $exception) {
@@ -90,21 +126,151 @@ class Inbox extends Component
 
         abort_unless(auth()->user()?->canEditAnyCrm(), 403);
 
-        $person = $inbox->saveAsContact($conversation, auth()->user());
+        $inbox->saveAsContact($conversation, auth()->user());
         $this->selected = $conversation->id;
-        session()->flash('status', 'Contacto guardado.');
-        $this->redirect(route('people.show', $person), navigate: true);
+        $this->dispatch('toast', message: 'Contacto guardado.');
+    }
+
+    public function openActivityModal(WhatsappInboxService $inbox): void
+    {
+        $conversation = $this->ensureCrmContact($inbox);
+        if (! $conversation) {
+            return;
+        }
+
+        $preview = trim((string) $conversation->last_message_preview);
+        $this->activityType = 'note';
+        $this->activityTitle = $preview !== ''
+            ? \Illuminate\Support\Str::limit($preview, 120)
+            : 'Seguimiento por WhatsApp';
+        $this->activityDue = null;
+        $this->crmModal = 'activity';
+        $this->resetErrorBag();
+    }
+
+    public function openDealModal(WhatsappInboxService $inbox): void
+    {
+        $conversation = $this->ensureCrmContact($inbox);
+        if (! $conversation) {
+            return;
+        }
+
+        $this->dealTitle = 'Oportunidad · '.$conversation->displayName();
+        $this->dealAmount = null;
+        $this->dealPipelineId = Pipeline::query()->where('is_default', true)->value('id')
+            ?? Pipeline::query()->value('id');
+        $this->updatedDealPipelineId($this->dealPipelineId);
+        $this->crmModal = 'deal';
+        $this->resetErrorBag();
+    }
+
+    public function updatedDealPipelineId($value): void
+    {
+        $pipeline = Pipeline::query()->with('stages')->find($value);
+        $this->dealStageId = $pipeline?->firstStage()?->id;
+    }
+
+    public function closeCrmModal(): void
+    {
+        $this->crmModal = null;
+        $this->resetErrorBag();
+    }
+
+    public function saveActivity(): void
+    {
+        $conversation = $this->selectedConversation()?->loadMissing('person');
+        $person = $conversation?->person;
+        if (! $person) {
+            return;
+        }
+
+        abort_unless(auth()->user()?->canEditPerson($person), 403);
+
+        $data = $this->validate([
+            'activityTitle' => ['required', 'string', 'max:255'],
+            'activityType' => ['required', 'in:task,call,whatsapp,meeting,note'],
+            'activityDue' => ['nullable', 'date'],
+        ], [
+            'activityTitle.required' => 'Escribe una descripción.',
+        ]);
+
+        Activity::query()->create([
+            'person_id' => $person->id,
+            'deal_id' => $person->openDeal()?->id,
+            'user_id' => auth()->id(),
+            'type' => $data['activityType'],
+            'title' => $data['activityTitle'],
+            'due_at' => $data['activityDue'] ?? null,
+            'is_done' => $data['activityType'] === 'note',
+            'done_at' => $data['activityType'] === 'note' ? now() : null,
+        ]);
+
+        $this->closeCrmModal();
+        $this->dispatch('toast', message: 'Actividad agregada al historial.');
+    }
+
+    public function saveDeal(DealService $deals): void
+    {
+        $conversation = $this->selectedConversation()?->loadMissing('person');
+        $person = $conversation?->person;
+        if (! $person) {
+            return;
+        }
+
+        abort_unless(auth()->user()?->canEditPerson($person), 403);
+
+        $data = $this->validate([
+            'dealTitle' => ['required', 'string', 'max:255'],
+            'dealAmount' => ['nullable', 'numeric'],
+            'dealPipelineId' => ['required', 'integer', 'exists:pipelines,id'],
+            'dealStageId' => ['required', 'integer', 'exists:stages,id'],
+        ], [
+            'dealTitle.required' => 'Escribe el título de la oportunidad.',
+            'dealPipelineId.required' => 'Elige un pipeline.',
+            'dealStageId.required' => 'Elige una etapa.',
+        ]);
+
+        $deal = $deals->create([
+            'person_id' => $person->id,
+            'pipeline_id' => $data['dealPipelineId'],
+            'stage_id' => $data['dealStageId'],
+            'owner_id' => auth()->id(),
+            'title' => $data['dealTitle'],
+            'amount' => $data['dealAmount'],
+            'source' => 'whatsapp',
+        ]);
+
+        $this->closeCrmModal();
+        $this->dispatch('toast', message: 'Oportunidad creada en el pipeline.');
+        $this->redirect(route('deals.show', $deal), navigate: true);
     }
 
     public function render()
     {
         $user = auth()->user();
         $accounts = WhatsappAccount::query()->orderBy('name')->get();
+        $configured = $accounts->contains(fn (WhatsappAccount $account) => $account->configured());
+
+        if ($user && ! $configured) {
+            app(WhatsappDemo::class)->ensure($user);
+        }
 
         $conversations = $user
             ? WhatsappConversation::query()
                 ->visibleTo($user)
+                ->when($configured, fn ($query) => $query->where(function ($inner) {
+                    $inner->where('wa_id', '!=', WhatsappDemo::WA_ID)
+                        ->orWhereNotNull('whatsapp_account_id');
+                }))
                 ->when($this->accountId, fn ($query) => $query->where('whatsapp_account_id', $this->accountId))
+                ->when(trim($this->search) !== '', function ($query) {
+                    $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
+                    $query->where(fn ($inner) => $inner
+                        ->where('name', 'like', $term)
+                        ->orWhere('phone_e164', 'like', $term)
+                        ->orWhere('wa_id', 'like', $term)
+                        ->orWhere('last_message_preview', 'like', $term));
+                })
                 ->with(['person', 'account'])
                 ->orderByDesc('last_message_at')
                 ->orderByDesc('id')
@@ -129,15 +295,53 @@ class Inbox extends Component
             ? $selectedConversation->messages()->with('sender')->latest('id')->limit(200)->get()->sortBy('id')->values()
             : collect();
 
+        $pipelines = $this->crmModal === 'deal'
+            ? Pipeline::query()->with('stages')->orderBy('id')->get()
+            : collect();
+
         return view('livewire.whatsapp.inbox', [
-            'configured' => $accounts->contains(fn (WhatsappAccount $account) => $account->configured()),
+            'configured' => $configured,
             'accounts' => $accounts,
             'conversations' => $conversations,
             'selectedConversation' => $selectedConversation,
             'messages' => $messages,
             'canReply' => $selectedConversation ? $this->canReply($selectedConversation) : false,
             'canSaveContact' => (bool) $user?->canEditAnyCrm(),
+            'canUseCrmActions' => $selectedConversation ? $this->canUseCrmActions($selectedConversation) : false,
+            'pipelines' => $pipelines,
+            'dealStages' => $pipelines->firstWhere('id', $this->dealPipelineId)?->stages ?? collect(),
         ]);
+    }
+
+    private function ensureCrmContact(WhatsappInboxService $inbox): ?WhatsappConversation
+    {
+        $conversation = $this->selectedConversation();
+        if (! $conversation || ! $this->canUseCrmActions($conversation)) {
+            return null;
+        }
+
+        if (! $conversation->person_id) {
+            abort_unless(auth()->user()?->canEditAnyCrm(), 403);
+            $inbox->saveAsContact($conversation, auth()->user());
+            $conversation = $conversation->fresh(['person', 'account']);
+            $this->dispatch('toast', message: 'Contacto guardado.');
+        }
+
+        return $conversation?->loadMissing('person');
+    }
+
+    private function canUseCrmActions(WhatsappConversation $conversation): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($conversation->person) {
+            return $user->canEditPerson($conversation->person);
+        }
+
+        return $user->canEditAnyCrm();
     }
 
     private function selectedConversation(): ?WhatsappConversation
@@ -156,11 +360,17 @@ class Inbox extends Component
             return null;
         }
 
-        return WhatsappConversation::query()
+        $conversation = WhatsappConversation::query()
             ->with(['person', 'account'])
             ->visibleTo($user)
             ->whereKey($conversationId)
             ->first();
+
+        if ($conversation?->isDemo() && $this->whatsappConnected()) {
+            return null;
+        }
+
+        return $conversation;
     }
 
     private function markRead(int $conversationId): void
@@ -171,11 +381,20 @@ class Inbox extends Component
             ->update(['unread_count' => 0]);
     }
 
+    private function whatsappConnected(): bool
+    {
+        return WhatsappAccount::query()->get()->contains(fn (WhatsappAccount $account) => $account->configured());
+    }
+
     private function canReply(WhatsappConversation $conversation): bool
     {
         $user = auth()->user();
         if (! $user) {
             return false;
+        }
+
+        if ($conversation->isDemo()) {
+            return true;
         }
 
         if ($conversation->person) {

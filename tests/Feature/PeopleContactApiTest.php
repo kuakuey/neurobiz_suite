@@ -6,7 +6,6 @@ use App\Enums\Role;
 use App\Livewire\People\Form;
 use App\Livewire\People\PersonModal;
 use App\Livewire\Settings\ApiTester;
-use App\Models\ExternalIdentity;
 use App\Models\Person;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,47 +17,35 @@ class PeopleContactApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_n8n_chatwoot_message_creates_and_then_updates_the_same_person(): void
+    public function test_api_contact_creates_and_then_updates_the_same_person(): void
     {
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $create = $this->postJson('/api/v1/people', $this->n8nMessage('Cristhian 🌪️'));
+        $create = $this->postJson('/api/v1/people', $this->contactPayload('Cristhian 🌪️'));
 
         $create->assertCreated()
             ->assertJsonPath('created', true)
             ->assertJsonPath('data.name', 'Cristhian 🌪️')
             ->assertJsonPath('data.phone_e164', '+593995737927')
-            ->assertJsonPath('data.chatwoot_contact_id', '1134883351')
-            ->assertJsonPath('data.source', 'chatwoot')
+            ->assertJsonPath('data.source', 'whatsapp')
             ->assertJsonPath('data.email', null)
             ->assertJsonPath('data.profile.channel', 'WhatsApp')
             ->assertJsonPath('data.profile.inbox_name', 'Neurito WhatsApp')
-            ->assertJsonPath('data.profile.inbox_id', '144739')
-            ->assertJsonPath('data.profile.account_name', 'NeuroBiz')
             ->assertJsonPath('data.profile.contact_type', 'lead')
-            ->assertJsonPath('data.profile.conversation_id', '291')
-            ->assertJsonPath('data.profile.conversation_status', 'open')
             ->assertJsonPath('data.profile.labels.0', 'bot_activado')
-            ->assertJsonPath('data.profile.whatsapp_source_id', '593995737927')
-            ->assertJsonPath('data.profile.assignee_name', 'Admin')
             ->assertJsonPath('data.profile.city', 'Quito')
             ->assertJsonPath('data.profile.country', 'Ecuador')
-            ->assertJsonPath('data.profile.company_name', 'Neurobiz')
-            ->assertJsonPath('data.profile.conversation_attributes.estado_de_conversacion', 'BotActivado');
+            ->assertJsonPath('data.profile.company_name', 'Neurobiz');
 
         $this->assertSame(1, Person::query()->count());
-        $this->assertDatabaseHas('external_identities', [
-            'provider' => 'chatwoot',
-            'external_id' => '1134883351',
-        ]);
 
         $person = Person::query()->firstOrFail();
         $person->email = 'cristhian@example.test';
         $person->notes = 'Nota previa';
         $person->save();
 
-        $update = $this->postJson('/api/v1/people', $this->n8nMessage('Cristhian actualizado', email: '', withPlace: false));
+        $update = $this->postJson('/api/v1/people', $this->contactPayload('Cristhian actualizado', withPlace: false));
 
         $update->assertOk()
             ->assertJsonPath('created', false)
@@ -70,7 +57,6 @@ class PeopleContactApiTest extends TestCase
             ->assertJsonPath('data.profile.company_name', 'Neurobiz');
 
         $this->assertSame(1, Person::query()->count());
-        $this->assertSame(1, ExternalIdentity::query()->count());
         $this->assertSame($user->id, $person->fresh()->owner_id);
     }
 
@@ -104,7 +90,7 @@ class PeopleContactApiTest extends TestCase
         $this->assertSame('+593991112233', $person->fresh()->phone_e164);
     }
 
-    public function test_manual_modal_links_chatwoot_and_updates_the_same_phone(): void
+    public function test_manual_modal_updates_the_same_phone(): void
     {
         $user = User::factory()->create();
 
@@ -113,7 +99,6 @@ class PeopleContactApiTest extends TestCase
             ->call('open')
             ->set('name', 'Cristhian')
             ->set('phone_raw', '+593995737927')
-            ->set('chatwoot_contact_id', '1134883351')
             ->set('channel', 'WhatsApp')
             ->set('inbox_name', 'Neurito WhatsApp')
             ->set('city', 'Quito')
@@ -123,7 +108,6 @@ class PeopleContactApiTest extends TestCase
 
         $this->assertSame(1, Person::query()->count());
         $person = Person::query()->firstOrFail();
-        $this->assertSame('1134883351', $person->chatwoot_contact_id);
         $this->assertSame($user->id, $person->owner_id);
         $this->assertSame('Quito', $person->profileText('city'));
         $this->assertSame('WhatsApp · Neurito WhatsApp', $person->originLine());
@@ -139,7 +123,6 @@ class PeopleContactApiTest extends TestCase
 
         $this->assertSame(1, Person::query()->count());
         $this->assertSame('Cristhian 🌪️', $person->fresh()->name);
-        $this->assertSame('1134883351', $person->fresh()->chatwoot_contact_id);
     }
 
     public function test_manual_edit_keeps_the_record_and_blocks_a_taken_phone(): void
@@ -149,7 +132,6 @@ class PeopleContactApiTest extends TestCase
             'owner_id' => $user->id,
             'name' => 'Ana',
             'phone_raw' => '0991112233',
-            'chatwoot_contact_id' => '88',
             'profile' => [
                 'channel' => 'WhatsApp',
                 'conversation_id' => '291',
@@ -173,7 +155,6 @@ class PeopleContactApiTest extends TestCase
         $fresh = $person->fresh();
         $this->assertSame('Ana María', $fresh->name);
         $this->assertSame('Actualizada a mano', $fresh->notes);
-        $this->assertSame('88', $fresh->chatwoot_contact_id);
         $this->assertSame('Guayaquil', $fresh->profileText('city'));
         $this->assertSame('291', $fresh->profile['conversation_id']);
         $this->assertSame('WhatsApp', $fresh->profileText('channel'));
@@ -192,7 +173,7 @@ class PeopleContactApiTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $payload = $this->n8nMessage('Cristhian 🌪️', withPlace: false);
+        $payload = $this->contactPayload('Cristhian 🌪️', withPlace: false);
 
         $this->postJson('/api/v1/people', $payload)
             ->assertCreated()
@@ -239,65 +220,26 @@ class PeopleContactApiTest extends TestCase
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    private function n8nMessage(string $name, string $email = '', bool $withPlace = true): array
+    private function contactPayload(string $name, bool $withPlace = true): array
     {
-        $additional = $withPlace ? [
-            'city' => 'Quito',
-            'country' => 'Ecuador',
-            'company_name' => 'Neurobiz',
-        ] : [];
+        $payload = [
+            'name' => $name,
+            'phone' => '+593995737927',
+            'source' => 'whatsapp',
+            'channel' => 'WhatsApp',
+            'inbox_name' => 'Neurito WhatsApp',
+            'contact_type' => 'lead',
+            'labels' => ['bot_activado'],
+        ];
 
-        return [[
-            'body' => [
-                'account' => ['id' => 184647, 'name' => 'NeuroBiz'],
-                'event' => 'message_created',
-                'content' => 'Que productos tienen??',
-                'message_type' => 'incoming',
-                'sender' => [
-                    'id' => 1134883351,
-                    'name' => $name,
-                    'email' => $email === '' ? null : $email,
-                    'phone_number' => '+593995737927',
-                    'identifier' => null,
-                    'contact_type' => 'lead',
-                    'type' => 'contact',
-                    'additional_attributes' => $additional,
-                    'custom_attributes' => [],
-                ],
-                'conversation' => [
-                    'id' => 291,
-                    'channel' => 'Channel::Whatsapp',
-                    'status' => 'open',
-                    'inbox_id' => 144739,
-                    'labels' => ['bot_activado'],
-                    'custom_attributes' => [
-                        'estado_de_conversacion' => 'BotActivado',
-                    ],
-                    'contact_inbox' => [
-                        'source_id' => '593995737927',
-                        'contact_id' => 1134883351,
-                    ],
-                    'meta' => [
-                        'sender' => [
-                            'id' => 1134883351,
-                            'name' => $name,
-                            'phone_number' => '+593995737927',
-                            'type' => 'contact',
-                        ],
-                        'assignee' => [
-                            'id' => 269650,
-                            'name' => 'Admin',
-                            'type' => 'user',
-                        ],
-                    ],
-                ],
-                'inbox' => [
-                    'id' => 144739,
-                    'name' => 'Neurito WhatsApp',
-                ],
-            ],
-        ]];
+        if ($withPlace) {
+            $payload['city'] = 'Quito';
+            $payload['country'] = 'Ecuador';
+            $payload['company_name'] = 'Neurobiz';
+        }
+
+        return $payload;
     }
 }

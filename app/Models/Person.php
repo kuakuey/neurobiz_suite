@@ -28,8 +28,6 @@ class Person extends Model
         'source_id',
         'next_action',
         'next_action_at',
-        'chatwoot_contact_id',
-        'chatwoot_identifier',
         'notes',
         'profile',
     ];
@@ -301,14 +299,13 @@ class Person extends Model
         $add('Conversación', $profile['conversation_display_id'] ?? $profile['conversation_id'] ?? null);
         $add('Situación', isset($profile['conversation_status']) ? $this->humanizeToken((string) $profile['conversation_status']) : null);
         $add('Etiquetas', $profile['labels'] ?? null);
-        $add('Atiende en Chatwoot', $profile['assignee_name'] ?? null);
+        $add('Atiende', $profile['assignee_name'] ?? null);
         $add('ID de WhatsApp', $profile['whatsapp_source_id'] ?? null);
         $add('Descripción', $profile['description'] ?? null);
         $add('Redes', $profile['social'] ?? null);
-        $add('Identificador', $this->chatwoot_identifier);
 
         if (! empty($profile['blocked'])) {
-            $add('Bloqueado en Chatwoot', 'Sí');
+            $add('Bloqueado', 'Sí');
         }
 
         foreach (['custom_attributes' => 'Atributo', 'conversation_attributes' => 'Conversación', 'additional_attributes' => 'Dato'] as $bag => $prefix) {

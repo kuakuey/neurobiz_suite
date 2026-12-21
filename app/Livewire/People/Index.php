@@ -4,7 +4,7 @@ namespace App\Livewire\People;
 
 use App\Models\Person;
 use App\Models\User;
-use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -16,7 +16,6 @@ use Livewire\WithPagination;
 #[Title('Contactos')]
 class Index extends Component
 {
-    use EditsPersonInline;
     use WithPagination;
     use WithoutUrlPagination;
 
@@ -24,11 +23,11 @@ class Index extends Component
 
     public string $filtro = '';
 
-    public ?int $selected = null;
+    public string $etiqueta = '';
 
-    public array $assignee = [];
+    public string $canal = '';
 
-    public ?string $assignError = null;
+    public string $vista = 'grid';
 
     public function mount(): void
     {
@@ -38,24 +37,26 @@ class Index extends Component
     public function updatingQ(): void
     {
         $this->resetPage();
-        $this->selected = null;
-        $this->cancelPersonEdit();
     }
 
     public function updatingFiltro(): void
     {
         $this->resetPage();
-        $this->selected = null;
-        $this->cancelPersonEdit();
     }
 
-    public function selectPerson(int $personId): void
+    public function updatingEtiqueta(): void
     {
-        if ($this->editingPersonId !== null && $this->editingPersonId !== $personId) {
-            $this->cancelPersonEdit();
-        }
+        $this->resetPage();
+    }
 
-        $this->selected = $personId;
+    public function updatingCanal(): void
+    {
+        $this->resetPage();
+    }
+
+    public function setVista(string $vista): void
+    {
+        $this->vista = in_array($vista, ['grid', 'list'], true) ? $vista : 'grid';
     }
 
     #[On('person-saved')]
@@ -63,65 +64,23 @@ class Index extends Component
     {
         $this->q = '';
         $this->filtro = '';
-        $this->selected = $id;
+        $this->etiqueta = '';
+        $this->canal = '';
         $this->resetPage();
-    }
-
-    public function assignOwner(int $personId): void
-    {
-        abort_unless(auth()->user()?->canViewUnassignedLeads(), 403);
-
-        $this->assignError = null;
-        $userId = $this->assignee[$personId] ?? null;
-        if (! $userId || ! User::query()->whereKey($userId)->exists()) {
-            $this->assignError = 'Elige un gestor.';
-
-            return;
-        }
-
-        $person = Person::query()->findOrFail($personId);
-        $person->owner_id = (int) $userId;
-        $person->save();
-        unset($this->assignee[$personId]);
-        session()->flash('status', 'Gestor asignado.');
-    }
-
-    public function formatHistoryAt(?CarbonInterface $date): string
-    {
-        if (! $date) {
-            return '';
-        }
-
-        $local = $date->locale('es');
-
-        if ($local->isToday()) {
-            return 'Hoy, '.$local->format('H:i');
-        }
-
-        if ($local->isYesterday()) {
-            return 'Ayer, '.$local->format('H:i');
-        }
-
-        if ($local->greaterThanOrEqualTo(now()->subDays(6)->startOfDay())) {
-            return ucfirst($local->translatedFormat('l'));
-        }
-
-        return $local->translatedFormat('j \\d\\e F');
     }
 
     public function render()
     {
         $this->guardFilter();
 
-        $canViewUnassigned = (bool) auth()->user()?->canViewUnassignedLeads();
-
         $user = auth()->user();
-        $peopleQuery = Person::query()
+        $canViewUnassigned = (bool) $user?->canViewUnassignedLeads();
+        $visible = $this->visiblePeople($user);
+
+        $people = (clone $visible)
             ->with([
-                'owner',
-                'leadSource',
-                'organizations',
-                'deals' => fn ($query) => $query->with(['stage', 'owner'])->latest('updated_at'),
+                'deals' => fn ($query) => $query->with(['stage'])->latest('updated_at'),
+                'whatsappConversations' => fn ($query) => $query->latest('last_message_at'),
             ])
             ->withExists([
                 'activities as has_open_whatsapp' => fn ($query) => $query
@@ -129,8 +88,27 @@ class Index extends Component
                     ->whereHas('channel', fn ($channel) => $channel->where('name', 'WhatsApp')),
             ])
             ->when($this->filtro === 'sin-asignar', fn ($query) => $query->whereNull('owner_id'))
-            ->when($this->filtro === 'clientes', fn ($query) => $query->whereHas('deals', fn ($deals) => $deals->where('status', 'won')))
+            ->when($this->filtro === 'clientes', fn ($query) => $query->where(function (Builder $inner) {
+                $inner->whereHas('deals', fn ($deals) => $deals->where('status', 'won'))
+                    ->orWhere('profile->contact_type', 'customer');
+            }))
             ->when($this->filtro === 'seguimiento', fn ($query) => $query->whereHas('deals', fn ($deals) => $deals->where('status', 'open')))
+            ->when($this->filtro === 'leads', fn ($query) => $query
+                ->whereDoesntHave('deals', fn ($deals) => $deals->whereIn('status', ['won', 'open'])))
+            ->when($this->etiqueta !== '', fn ($query) => $query->whereJsonContains('profile->labels', $this->etiqueta))
+            ->when($this->canal !== '', function ($query) {
+                $variants = array_values(array_unique([
+                    $this->canal,
+                    mb_strtolower($this->canal),
+                    ucfirst(mb_strtolower($this->canal)),
+                ]));
+                $query->where(function (Builder $inner) use ($variants) {
+                    $inner->whereIn('source', $variants);
+                    foreach ($variants as $variant) {
+                        $inner->orWhere('profile->channel', $variant);
+                    }
+                });
+            })
             ->when($this->q, function ($query) {
                 $term = '%'.$this->q.'%';
                 $query->where(function ($q) use ($term) {
@@ -142,71 +120,60 @@ class Index extends Component
                         ->orWhereHas('organizations', fn ($org) => $org->where('name', 'like', $term));
                 });
             })
-            ->latest();
+            ->latest()
+            ->paginate(8);
 
-        $user?->limitToOwnedCrm($peopleQuery);
-        $people = $peopleQuery->paginate(12);
-
-        $selectedPerson = null;
-        if ($this->selected) {
-            $selectedPerson = $people->firstWhere('id', $this->selected);
-            if (! $selectedPerson) {
-                $selectedQuery = Person::query()
-                    ->with([
-                        'owner',
-                        'leadSource',
-                        'organizations',
-                        'deals' => fn ($query) => $query->with(['stage', 'owner'])->latest('updated_at'),
-                        'activities' => fn ($query) => $query->with(['user', 'channel'])->latest()->limit(20),
-                    ])
-                    ->withExists([
-                        'activities as has_open_whatsapp' => fn ($query) => $query
-                            ->where('is_done', false)
-                            ->whereHas('channel', fn ($channel) => $channel->where('name', 'WhatsApp')),
-                    ])
-                    ->whereKey($this->selected);
-                $user?->limitToOwnedCrm($selectedQuery);
-                $selectedPerson = $selectedQuery->first();
-            }
-        }
-
-        if ($selectedPerson && $user && ! $user->canViewPerson($selectedPerson)) {
-            $selectedPerson = null;
-            $this->selected = null;
-        }
-
-        if (! $selectedPerson && $people->isNotEmpty()) {
-            $selectedPerson = $people->first();
-        }
-
-        if ($selectedPerson && ! $selectedPerson->relationLoaded('activities')) {
-            $selectedPerson->load([
-                'activities' => fn ($query) => $query->with(['user', 'channel'])->latest()->limit(20),
-            ]);
-        }
+        $profiles = (clone $visible)->pluck('profile');
 
         return view('livewire.people.index', [
             'people' => $people,
-            'selectedPerson' => $selectedPerson,
             'canViewUnassigned' => $canViewUnassigned,
-            'users' => $canViewUnassigned
-                ? User::query()->orderBy('name')->get(['id', 'name'])
-                : collect(),
-            'editors' => auth()->user()?->canEditAnyCrm()
-                ? User::query()->orderBy('name')->get(['id', 'name'])
-                : collect(),
+            'stats' => [
+                'total' => (clone $visible)->count(),
+                'clientes' => (clone $visible)->where(function (Builder $query) {
+                    $query->whereHas('deals', fn ($deals) => $deals->where('status', 'won'))
+                        ->orWhere('profile->contact_type', 'customer');
+                })->count(),
+                'seguimiento' => (clone $visible)->whereHas('deals', fn ($deals) => $deals->where('status', 'open'))->count(),
+                'leads' => (clone $visible)->whereDoesntHave('deals', fn ($deals) => $deals->whereIn('status', ['won', 'open']))->count(),
+            ],
+            'etiquetas' => $profiles
+                ->flatMap(fn ($profile) => is_array($profile) && is_array($profile['labels'] ?? null) ? $profile['labels'] : [])
+                ->filter(fn ($label) => is_string($label) && $label !== '')
+                ->unique()
+                ->sort()
+                ->values(),
+            'canales' => (clone $visible)->pluck('source')
+                ->merge($profiles->map(fn ($profile) => is_array($profile) ? ($profile['channel'] ?? null) : null))
+                ->filter(fn ($channel) => is_string($channel) && $channel !== '')
+                ->map(fn ($channel) => mb_strtolower($channel))
+                ->unique()
+                ->sort()
+                ->values(),
         ]);
+    }
+
+    private function visiblePeople(?User $user): Builder
+    {
+        $query = Person::query();
+        $user?->limitToOwnedCrm($query);
+
+        return $query;
     }
 
     private function guardFilter(): void
     {
-        $allowed = ['', 'clientes', 'seguimiento', 'sin-asignar'];
+        $allowed = ['', 'clientes', 'seguimiento', 'leads', 'sin-asignar'];
         if (! in_array($this->filtro, $allowed, true)) {
             $this->filtro = '';
         }
 
         if ($this->filtro === 'sin-asignar' && ! auth()->user()?->canViewUnassignedLeads()) {
             abort(403, 'No tienes permiso para ver leads sin asignar.');
+        }
+
+        if (! in_array($this->vista, ['grid', 'list'], true)) {
+            $this->vista = 'grid';
         }
     }
 }

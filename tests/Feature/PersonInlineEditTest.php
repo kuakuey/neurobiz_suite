@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Livewire\People\Index;
 use App\Livewire\People\Show;
+use App\Models\Activity;
+use App\Models\Deal;
 use App\Models\Person;
+use App\Models\Pipeline;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -14,7 +17,7 @@ class PersonInlineEditTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_contact_card_turns_fields_into_inputs_and_saves_them(): void
+    public function test_contacts_directory_links_to_the_person_card(): void
     {
         $user = User::factory()->create();
         $person = Person::factory()->create([
@@ -31,26 +34,15 @@ class PersonInlineEditTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Index::class)
-            ->assertSee('Editar')
-            ->assertDontSee('wire:model="editCity"', false)
-            ->call('startPersonEdit', $person->id)
-            ->assertSet('editingPerson', true)
-            ->assertSet('editCountry', 'Ecuador')
-            ->assertSee('wire:model="editCity"', false)
-            ->assertSee('Guardar')
-            ->set('editCity', 'Quito')
-            ->set('editName', 'Ana Ruiz actualizada')
-            ->call('savePersonEdit')
-            ->assertSet('editingPerson', false)
-            ->assertHasNoErrors();
+            ->assertSee('Ana Ruiz')
+            ->assertSee('Ver ficha')
+            ->assertSee(route('contactos.show', $person), false)
+            ->assertDontSee('wire:model="editCity"', false);
 
-        $fresh = $person->fresh();
-        $this->assertSame('Ana Ruiz actualizada', $fresh->name);
-        $this->assertSame('Quito', $fresh->city);
-        $this->assertSame('Ecuador', $fresh->country);
-        $this->assertSame('reserva', $fresh->source);
-        $this->assertSame('WhatsApp', $fresh->profile['channel']);
-        $this->assertSame(['bot_activado'], $fresh->labels());
+        $this->actingAs($user)
+            ->get(route('contactos.show', $person))
+            ->assertOk()
+            ->assertSee('Ana Ruiz');
     }
 
     public function test_person_page_edits_in_place_without_leaving_the_card(): void
@@ -63,11 +55,137 @@ class PersonInlineEditTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Show::class, ['person' => $person])
+            ->assertDontSee('wire:model="editCity"', false)
             ->call('startPersonEdit', $person->id)
+            ->assertSet('tab', 'informacion')
+            ->assertSet('editingPerson', true)
+            ->assertSee('wire:model="editName"', false)
+            ->assertSee('wire:model="editPhone"', false)
+            ->assertSee('wire:model="editEmail"', false)
+            ->assertSee('wire:model="editSource"', false)
+            ->assertSee('wire:model="editContactType"', false)
+            ->assertSee('wire:model="editCompany"', false)
+            ->assertSee('wire:model="editCity"', false)
+            ->assertSee('wire:model="editCountry"', false)
+            ->assertSee('wire:model="editChannel"', false)
+            ->assertSee('wire:model="editInbox"', false)
+            ->assertSee('wire:model="editLabels"', false)
+            ->assertSee('wire:model="editNotes"', false)
+            ->assertSee('Guardar')
             ->set('editCity', 'Cuenca')
             ->call('savePersonEdit')
-            ->assertSet('editingPerson', false);
+            ->assertSet('editingPerson', false)
+            ->assertSet('tab', 'informacion')
+            ->assertDontSee('wire:model="editCity"', false);
 
         $this->assertSame('Cuenca', $person->fresh()->city);
+    }
+
+    public function test_information_tab_shows_the_same_fields_as_edit_contact(): void
+    {
+        $user = User::factory()->create();
+        $person = Person::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'María López',
+            'phone_raw' => '0991234567',
+            'email' => 'maria@example.test',
+            'source' => 'whatsapp',
+            'notes' => 'Quiere el plan Pro',
+            'profile' => [
+                'channel' => 'WhatsApp',
+                'inbox_name' => 'Neurito',
+                'city' => 'Guayaquil',
+                'country' => 'Ecuador',
+                'company_name' => 'Neurobiz',
+                'contact_type' => 'lead',
+                'labels' => ['interesado', 'bot_activado'],
+            ],
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->set('tab', 'informacion')
+            ->assertSee('Nombre')
+            ->assertSee('María López')
+            ->assertSee('Teléfono')
+            ->assertSee('Correo')
+            ->assertSee('maria@example.test')
+            ->assertSee('Fuente')
+            ->assertSee('WhatsApp')
+            ->assertSee('Gestor')
+            ->assertSee($user->name)
+            ->assertSee('Tipo')
+            ->assertSee('Lead')
+            ->assertSee('Empresa')
+            ->assertSee('Neurobiz')
+            ->assertSee('Ciudad')
+            ->assertSee('Guayaquil')
+            ->assertSee('País')
+            ->assertSee('Ecuador')
+            ->assertSee('Canal')
+            ->assertSee('Bandeja')
+            ->assertSee('Neurito')
+            ->assertSee('Etiquetas')
+            ->assertSee('interesado, bot_activado')
+            ->assertSee('Notas')
+            ->assertSee('Quiere el plan Pro');
+    }
+
+    public function test_quick_actions_add_an_activity_to_the_history(): void
+    {
+        $user = User::factory()->create();
+        $person = Person::factory()->create(['owner_id' => $user->id]);
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->assertDontSee('Nueva actividad')
+            ->assertSee('Agregar al historial')
+            ->assertSee('Pipeline')
+            ->call('openActivityModal')
+            ->assertSet('crmModal', 'activity')
+            ->set('activityTitle', 'Llamada de seguimiento')
+            ->set('activityType', 'call')
+            ->call('saveActivity')
+            ->assertSet('crmModal', null)
+            ->assertSet('tab', 'historial')
+            ->assertSee('Llamada de seguimiento')
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseHas('activities', [
+            'person_id' => $person->id,
+            'user_id' => $user->id,
+            'type' => 'call',
+            'title' => 'Llamada de seguimiento',
+        ]);
+        $this->assertSame(1, Activity::query()->where('person_id', $person->id)->count());
+    }
+
+    public function test_quick_actions_create_a_deal_in_the_pipeline(): void
+    {
+        $this->seedCatalog();
+        $user = User::factory()->create();
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Ana Ruiz']);
+        $pipeline = Pipeline::query()->where('slug', 'neurobusiness-b2b')->firstOrFail();
+        $stage = $pipeline->firstStage();
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->call('openDealModal')
+            ->assertSet('crmModal', 'deal')
+            ->assertSee('Crear en pipeline')
+            ->set('dealTitle', 'Oportunidad · Ana Ruiz')
+            ->set('dealAmount', '1200')
+            ->set('dealPipelineId', $pipeline->id)
+            ->set('dealStageId', $stage->id)
+            ->call('saveDeal')
+            ->assertSet('crmModal', null)
+            ->assertSet('tab', 'pipeline')
+            ->assertSee('Oportunidad · Ana Ruiz');
+
+        $deal = Deal::query()->firstOrFail();
+        $this->assertSame($person->id, $deal->person_id);
+        $this->assertSame($pipeline->id, $deal->pipeline_id);
+        $this->assertSame('manual', $deal->source);
+        $this->assertSame('1200.00', (string) $deal->amount);
     }
 }

@@ -24,7 +24,6 @@ class DealsController extends Controller
             'title' => ['nullable', 'string', 'max:255'],
             'amount' => ['nullable', 'numeric'],
             'source' => ['nullable', 'string'],
-            'chatwoot_conversation_id' => ['nullable', 'string'],
         ]);
 
         $deal = $deals->fromApi($data, $request->user()?->id);

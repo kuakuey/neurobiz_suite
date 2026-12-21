@@ -74,6 +74,11 @@ class WhatsappAccounts extends Component
         $this->resetForm();
     }
 
+    public function generateVerifyToken(): void
+    {
+        $this->verify_token = Str::random(32);
+    }
+
     public function save(): void
     {
         $account = $this->editing ? WhatsappAccount::query()->findOrFail($this->editing) : null;
@@ -149,6 +154,7 @@ class WhatsappAccounts extends Component
             $this->resetForm();
         }
 
+        $this->resetForm();
         session()->flash('status', 'Línea eliminada. Sus chats se conservan sin línea asignada.');
     }
 
@@ -206,7 +212,12 @@ class WhatsappAccounts extends Component
     public function render()
     {
         return view('livewire.settings.whatsapp-accounts', [
-            'accounts' => WhatsappAccount::query()->withCount('conversations')->orderBy('name')->get(),
+            'accounts' => WhatsappAccount::query()
+                ->withCount('conversations')
+                ->withSum('conversations', 'unread_count')
+                ->withMax('conversations', 'last_message_at')
+                ->orderBy('name')
+                ->get(),
             'webhookUrl' => url('/webhooks/whatsapp'),
         ]);
     }
