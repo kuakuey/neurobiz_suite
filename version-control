@@ -1,4 +1,4 @@
-2.9.0
+2.12.1
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -57,3 +57,8 @@ Historial
 - 2.8.2 — Se quita el botón Nuevo Contacto de la página de Contactos.
 - 2.8.3 — En la ficha del contacto se quita Ver chat de WhatsApp de la cabecera y las acciones rápidas muestran icono y texto.
 - 2.9.0 — En la ficha, Acciones rápidas abre historial y pipeline; se quita el formulario de Nueva actividad.
+- 2.9.1 — Los botones de cada tarjeta de Contactos quedan alineados a la derecha.
+- 2.10.0 — NeuroPass guarda accesos del equipo (usuario, contraseña y notas) cifrados.
+- 2.11.0 — NeuroPass muestra tarjetas de herramientas, filtros y un formulario lateral con actividad reciente.
+- 2.12.0 — NeuroPass abre el alta y la edición en un modal; la actividad reciente ocupa todo el alto y hay botón de eliminar.
+- 2.12.1 — Contactos vuelve a consultar al entrar, para mostrar un contacto recién guardado desde WhatsApp.

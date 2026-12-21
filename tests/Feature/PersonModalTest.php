@@ -59,6 +59,18 @@ class PersonModalTest extends TestCase
         $this->assertSame(0, Person::query()->count());
     }
 
+    public function test_contacts_list_picks_up_a_person_created_after_mount(): void
+    {
+        $user = User::factory()->create();
+
+        $component = Livewire::actingAs($user)->test(Index::class);
+        $component->assertDontSee('Lead WhatsApp');
+
+        Person::factory()->create(['name' => 'Lead WhatsApp', 'owner_id' => $user->id]);
+
+        $component->call('$refresh')->assertSee('Lead WhatsApp');
+    }
+
     public function test_list_shows_the_person_saved_from_the_modal(): void
     {
         $user = User::factory()->create();

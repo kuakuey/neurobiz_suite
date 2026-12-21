@@ -35,5 +35,6 @@ class AuthenticatedPagesTest extends TestCase
             ->assertSee('Ver agendas');
         $this->get('/agenda/eventos')->assertOk()->assertSee('Nuevo evento');
         $this->get('/productos')->assertOk()->assertSee('Productos');
+        $this->get('/neuropass')->assertOk()->assertSee('NeuroPass')->assertSee('Agregar nueva');
     }
 }

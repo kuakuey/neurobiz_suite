@@ -2,7 +2,7 @@
     $sourceLabels = ['manual' => 'Manual', 'whatsapp' => 'WhatsApp', 'web' => 'Web', 'diagnostico_gratuito' => 'Diagnóstico gratuito', 'referral' => 'Referido', 'reserva' => 'Reserva'];
 @endphp
 
-<div class="space-y-5" wire:poll.60s.visible>
+<div class="space-y-5" wire:poll.60s.visible x-on:livewire:navigated.window="$wire.$refresh()">
     <x-page-header title="Contactos" subtitle="Gestiona todos tus contactos en un solo lugar." />
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -109,7 +109,7 @@
                     </div>
                 @endif
 
-                <div class="mt-4 flex items-center gap-2 {{ $vista === 'list' ? 'sm:mt-0' : '' }}">
+                <div class="mt-4 flex items-center justify-end gap-2 {{ $vista === 'list' ? 'sm:mt-0 sm:ml-auto' : '' }}">
                     <a href="{{ route('whatsapp.inbox', $conversation ? ['conversacion' => $conversation->id] : []) }}" class="inline-flex items-center rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-violet-700" wire:navigate>WhatsApp</a>
                     <a href="{{ route('contactos.show', $person) }}" class="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-medium text-slate-600 hover:border-violet-200 hover:text-violet-700" wire:navigate>Ver ficha</a>
                 </div>

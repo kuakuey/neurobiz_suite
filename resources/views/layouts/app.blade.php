@@ -15,7 +15,7 @@
     $nav = \App\Support\Navigation::items((bool) auth()->user()?->isAdmin());
     $navGroups = collect($nav)->filter(fn ($item) => isset($item['children']))->keyBy('key');
     $groupsInit = $navGroups->mapWithKeys(fn ($item) => [$item['key'] => (bool) $item['active']])->all();
-    $moreActive = request()->routeIs('products.*', 'settings.*', 'profile.*');
+    $moreActive = request()->routeIs('products.*', 'neuropass.*', 'settings.*', 'profile.*');
     $hideBottomNav = \App\Support\Navigation::hidesBottomNav();
 
     $navLink = fn (bool $active) => $active
@@ -155,6 +155,7 @@
 
         @php
             $products = collect($nav)->firstWhere('key', 'products');
+            $neuropass = collect($nav)->firstWhere('key', 'neuropass');
             $settings = collect($nav)->firstWhere('key', 'settings');
         @endphp
         <div
@@ -192,6 +193,13 @@
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $products['icon'] !!}</svg>
                         </span>
                         <span class="min-w-0 truncate">{{ $products['label'] }}</span>
+                    </a>
+                    <a href="{{ route($neuropass['route']) }}" wire:navigate @click="sheet = null"
+                       class="sheet-tile {{ $neuropass['active'] ? 'is-active' : '' }}">
+                        <span class="sheet-tile-icon">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $neuropass['icon'] !!}</svg>
+                        </span>
+                        <span class="min-w-0 truncate">{{ $neuropass['label'] }}</span>
                     </a>
                 </div>
             </div>

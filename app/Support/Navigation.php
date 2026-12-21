@@ -151,6 +151,13 @@ class Navigation
                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5 12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>',
             ],
             [
+                'key' => 'neuropass',
+                'label' => 'NeuroPass',
+                'route' => 'neuropass.index',
+                'active' => $r('neuropass.*'),
+                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 11V8a4 4 0 1 1 8 0v3M7 11h10v9H7v-9Zm5 4.5v2"/>',
+            ],
+            [
                 'key' => 'settings',
                 'label' => 'Configuración',
                 'active' => $r('settings.*'),

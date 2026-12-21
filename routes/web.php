@@ -25,6 +25,7 @@ use App\Livewire\Organizations\Show as OrganizationShow;
 use App\Livewire\People\Form as PersonForm;
 use App\Livewire\People\Index as PeopleIndex;
 use App\Livewire\People\Show as PersonShow;
+use App\Livewire\NeuroPass\Index as NeuroPassIndex;
 use App\Livewire\Products\Index as ProductsIndex;
 use App\Livewire\Profile;
 use App\Livewire\Reports\Direction;
@@ -101,6 +102,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/deals/{deal}', DealShow::class)->name('deals.show');
 
     Route::get('/productos', ProductsIndex::class)->name('products.index');
+    Route::get('/neuropass', NeuroPassIndex::class)->name('neuropass.index');
 
     Route::get('/activities', ActivitiesIndex::class)->name('activities.index');
     Route::get('/reports', Direction::class)->name('reports.index');

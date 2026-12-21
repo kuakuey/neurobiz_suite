@@ -126,8 +126,9 @@ class Inbox extends Component
 
         abort_unless(auth()->user()?->canEditAnyCrm(), 403);
 
-        $inbox->saveAsContact($conversation, auth()->user());
+        $person = $inbox->saveAsContact($conversation, auth()->user());
         $this->selected = $conversation->id;
+        $this->dispatch('person-saved', id: $person->id);
         $this->dispatch('toast', message: 'Contacto guardado.');
     }
 
@@ -322,8 +323,9 @@ class Inbox extends Component
 
         if (! $conversation->person_id) {
             abort_unless(auth()->user()?->canEditAnyCrm(), 403);
-            $inbox->saveAsContact($conversation, auth()->user());
+            $person = $inbox->saveAsContact($conversation, auth()->user());
             $conversation = $conversation->fresh(['person', 'account']);
+            $this->dispatch('person-saved', id: $person->id);
             $this->dispatch('toast', message: 'Contacto guardado.');
         }
 

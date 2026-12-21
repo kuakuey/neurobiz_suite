@@ -177,6 +177,7 @@ class WhatsappCloudTest extends TestCase
             ->call('saveAsContact')
             ->assertSee('Ver contacto')
             ->assertDontSee('Agregar a contactos')
+            ->assertDispatched('person-saved')
             ->assertNoRedirect();
 
         $person = Person::query()->where('phone_e164', '+593995737927')->firstOrFail();
