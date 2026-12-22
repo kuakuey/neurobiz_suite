@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Settings\Integrations;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AuthenticatedPagesTest extends TestCase
@@ -27,9 +29,14 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/deals/1')->assertNotFound();
         $this->get('/activities')->assertOk()->assertSee('Pendientes');
         $this->get('/reports')->assertOk()->assertSee('B2B abiertos');
-        $this->get('/settings/integrations')->assertOk()->assertSee('n8n')->assertDontSee('Chatwoot');
+        $this->get('/settings/integrations')->assertOk()->assertSee('Webhook')->assertDontSee('Chatwoot')
+            ->assertDontSee('Chatbot')->assertSee('WhatsApp')->assertSee('Probar APIs')
+            ->assertSee('Cómo configurar')
+            ->assertSee('JSON para n8n')
+            ->assertSee('n8n-nodes-base.webhook')
+            ->assertSee('Import from JSON');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');
-        $this->get('/settings/api-tester')->assertOk()
+        $this->get('/settings/integrations?tab=apis')->assertOk()
             ->assertSee('Probar APIs')
             ->assertSee('Crear calendario')
             ->assertSee('Ver calendario')
@@ -38,5 +45,18 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/agenda/eventos')->assertOk()->assertSee('Nuevo evento');
         $this->get('/productos')->assertOk()->assertSee('Productos');
         $this->get('/neuropass')->assertOk()->assertSee('NeuroPass')->assertSee('Agregar nueva');
+    }
+
+    public function test_n8n_help_modal_opens(): void
+    {
+        $user = User::factory()->create(['role' => \App\Enums\Role::Admin]);
+
+        Livewire::actingAs($user)
+            ->test(Integrations::class)
+            ->assertSet('showN8nHelp', false)
+            ->call('openN8nHelp')
+            ->assertSet('showN8nHelp', true)
+            ->call('closeN8nHelp')
+            ->assertSet('showN8nHelp', false);
     }
 }

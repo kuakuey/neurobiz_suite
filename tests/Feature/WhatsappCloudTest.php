@@ -563,16 +563,16 @@ class WhatsappCloudTest extends TestCase
     public function test_only_admins_open_the_whatsapp_settings(): void
     {
         $this->actingAs(User::factory()->create(['role' => Role::Equipo]))
-            ->get(route('settings.whatsapp'))
+            ->get(route('settings.integrations', ['tab' => 'whatsapp']))
             ->assertForbidden();
 
         $this->actingAs(User::factory()->create(['role' => Role::Admin]))
-            ->get(route('settings.whatsapp'))
+            ->get(route('settings.integrations', ['tab' => 'whatsapp']))
             ->assertOk()
             ->assertSee('Agregar línea');
     }
 
-    public function test_an_incoming_message_is_sent_to_n8n_and_the_chatbot(): void
+    public function test_an_incoming_message_is_sent_to_n8n(): void
     {
         $this->account();
         Integration::query()->create([
@@ -599,23 +599,23 @@ class WhatsappCloudTest extends TestCase
         $this->postWebhook($this->textPayload('wamid.BOT', 'Quiero información'))->assertOk();
         $this->postWebhook($this->textPayload('wamid.BOT', 'Quiero información'))->assertOk();
 
-        $this->assertSame(2, OutboundEvent::query()->where('type', 'whatsapp.message.received')->count());
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.message.received')->count());
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
             && $request['type'] === 'whatsapp.message.received'
             && $request['data']['text'] === 'Quiero información'
             && $request->hasHeader('X-CRM-Signature'));
-        Http::assertSent(fn ($request) => $request->url() === 'https://bot.test/hook'
-            && $request['data']['phone_number_id'] === '1001');
+        Http::assertNotSent(fn ($request) => $request->url() === 'https://bot.test/hook');
     }
 
-    public function test_n8n_and_the_chatbot_reply_through_the_line_of_the_chat(): void
+    public function test_n8n_replies_through_the_line_of_the_chat(): void
     {
         $account = $this->account();
         Integration::query()->create([
-            'type' => 'chatbot',
-            'name' => 'Chatbot',
-            'is_active' => false,
-            'credentials' => ['inbound_token' => 'bot-token', 'webhook_url' => ''],
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
         ]);
         $conversation = WhatsappConversation::query()->create([
             'whatsapp_account_id' => $account->id,
@@ -625,49 +625,34 @@ class WhatsappCloudTest extends TestCase
         ]);
 
         Http::fake([
-            'graph.facebook.com/*' => Http::sequence()
-                ->push(['messages' => [['id' => 'wamid.BOTOUT']]])
-                ->push(['messages' => [['id' => 'wamid.N8N']]]),
+            'graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.N8N']]]),
         ]);
 
         $this->postJson('/webhooks/whatsapp/bot', [
             'conversation_id' => $conversation->id,
-            'text' => 'Te ayudo con eso',
+            'text' => 'Respuesta de n8n',
         ], ['X-CRM-Token' => 'otro'])->assertUnauthorized();
 
         $this->postJson('/webhooks/whatsapp/bot', [
             'phone_number_id' => '1001',
             'to' => '+593995737927',
-            'text' => 'Te ayudo con eso',
-        ], ['X-CRM-Token' => 'bot-token'])
+            'text' => 'Respuesta de n8n',
+        ], ['X-CRM-Token' => 'n8n-secret'])
             ->assertOk()
             ->assertJsonPath('conversation_id', $conversation->id);
 
-        $message = WhatsappMessage::query()->where('wa_message_id', 'wamid.BOTOUT')->firstOrFail();
+        $message = WhatsappMessage::query()->where('wa_message_id', 'wamid.N8N')->firstOrFail();
         $this->assertNull($message->sent_by);
-        $this->assertSame('Te ayudo con eso', $message->body);
+        $this->assertSame('Respuesta de n8n', $message->body);
         Http::assertSent(fn ($request) => str_contains($request->url(), '/1001/messages')
-            && $request['text']['body'] === 'Te ayudo con eso');
-
-        Integration::query()->create([
-            'type' => 'n8n',
-            'name' => 'n8n',
-            'base_url' => 'https://n8n.test/hook',
-            'is_active' => true,
-            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
-        ]);
-        $this->postJson('/webhooks/whatsapp/bot', [
-            'conversation_id' => $conversation->id,
-            'text' => 'Respuesta de n8n',
-        ], ['X-CRM-Token' => 'n8n-secret'])->assertOk();
-        $this->assertSame('Respuesta de n8n', WhatsappMessage::query()->where('wa_message_id', 'wamid.N8N')->value('body'));
+            && $request['text']['body'] === 'Respuesta de n8n');
 
         $conversation->update(['last_inbound_at' => now()->subDays(2)]);
 
         $this->postJson('/webhooks/whatsapp/bot', [
             'conversation_id' => $conversation->id,
             'text' => 'Tarde',
-        ], ['X-CRM-Token' => 'bot-token'])->assertStatus(422);
+        ], ['X-CRM-Token' => 'n8n-secret'])->assertStatus(422);
     }
 
     public function test_inbox_creates_a_demo_conversation_when_whatsapp_is_disconnected(): void

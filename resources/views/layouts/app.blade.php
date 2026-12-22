@@ -123,20 +123,8 @@
                     @endif
                 @endforeach
             </nav>
-            <div class="nav-foot border-t border-white/10 p-4 text-sm">
-                <a href="{{ route('profile.edit') }}" wire:navigate.hover :title="sidebarMini ? 'Mi perfil' : null" aria-label="Mi perfil: {{ auth()->user()->name }}" class="block rounded-lg px-1 py-1 hover:bg-white/5 {{ request()->routeIs('profile.edit') ? 'bg-white/10' : '' }}">
-                    <span class="nav-mini-only mx-auto h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-semibold text-white">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
-                    <div class="nav-full-only font-medium text-white">{{ auth()->user()->name }}</div>
-                    <div class="nav-full-only text-xs text-slate-300">{{ auth()->user()->role?->label() }} · Mi perfil</div>
-                </a>
-                <form method="POST" action="{{ route('logout') }}" class="mt-3">
-                    @csrf
-                    <button class="nav-logout text-xs text-teal-200 hover:text-white" :title="sidebarMini ? 'Cerrar sesión' : null" aria-label="Cerrar sesión">
-                        <svg class="nav-mini-only h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2M10 12h10m0 0-3-3m3 3-3 3"/></svg>
-                        <span class="nav-full-only">Cerrar sesión</span>
-                    </button>
-                </form>
-                <button type="button" @click="toggleSidebar()" class="nav-item mt-3 flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm text-slate-300 hover:bg-white/5 hover:text-white"
+            <div class="nav-foot space-y-1 border-t border-white/10 p-3 text-sm">
+                <button type="button" @click="toggleSidebar()" class="nav-item flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm text-slate-300 hover:bg-white/5 hover:text-white"
                         :title="sidebarMini ? 'Expandir menú' : null" :aria-label="sidebarMini ? 'Expandir menú' : 'Plegar menú'"
                         :aria-expanded="sidebarMini ? 'false' : 'true'" aria-controls="app-sidebar">
                     <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -147,6 +135,20 @@
                     </svg>
                     <span class="nav-label">Plegar menú</span>
                 </button>
+                <a href="{{ route('profile.edit') }}" wire:navigate.hover :title="sidebarMini ? 'Mi perfil' : null" aria-label="Mi perfil: {{ auth()->user()->name }}" class="nav-item flex w-full items-center gap-4 rounded-lg px-3 py-2.5 {{ $navLink(request()->routeIs('profile.edit')) }}">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20 text-[10px] font-semibold text-white">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                    <span class="nav-label min-w-0">
+                        <span class="block truncate font-medium text-white">{{ auth()->user()->name }}</span>
+                        <span class="block truncate text-xs text-slate-300">{{ auth()->user()->role?->label() }} · Mi perfil</span>
+                    </span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="nav-item flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm text-slate-300 hover:bg-white/5 hover:text-white" :title="sidebarMini ? 'Cerrar sesión' : null" aria-label="Cerrar sesión">
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2M10 12h10m0 0-3-3m3 3-3 3"/></svg>
+                        <span class="nav-label">Cerrar sesión</span>
+                    </button>
+                </form>
             </div>
         </aside>
 

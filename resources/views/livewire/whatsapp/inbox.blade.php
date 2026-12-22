@@ -71,7 +71,7 @@
             <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
             <div>
                 <p class="font-medium">Todavía no hay ninguna línea de WhatsApp activa.</p>
-                <p class="mt-0.5 text-amber-900/80">Mientras tanto ves un contacto de demostración con una conversación de ejemplo. Un administrador debe agregar el número, el token y el secreto en Configuración → Cuentas de WhatsApp.</p>
+                <p class="mt-0.5 text-amber-900/80">Mientras tanto ves un contacto de demostración con una conversación de ejemplo. Un administrador debe agregar el número, el token y el secreto en Configuración → Integraciones → Cuentas de WhatsApp.</p>
                 @if (auth()->user()?->isAdmin())
                     <a href="{{ route('settings.whatsapp') }}" class="mt-2 inline-flex font-medium text-violet-700 hover:underline" wire:navigate>Abrir configuración de WhatsApp →</a>
                 @endif

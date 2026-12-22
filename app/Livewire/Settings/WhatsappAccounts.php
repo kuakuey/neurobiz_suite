@@ -17,6 +17,8 @@ use RuntimeException;
 class WhatsappAccounts extends Component
 {
     /** null = no hay formulario abierto, 0 = línea nueva, otro = id de la línea que se edita. */
+    public bool $embedded = false;
+
     public ?int $editing = null;
 
     public string $name = '';

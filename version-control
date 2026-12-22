@@ -1,4 +1,4 @@
-7.4.1
+8.3.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,14 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.3.0 — En Integraciones, Webhook trae un JSON de n8n listo para copiar y pegar.
+- 8.2.0 — En Integraciones, la pestaña n8n pasa a llamarse Webhook.
+- 8.1.0 — En Integraciones, n8n tiene un botón de información con el paso a paso para configurarlo.
+- 8.0.0 — Integraciones deja de tener chatbot: los avisos y las respuestas de WhatsApp van solo por n8n.
+- 7.6.1 — Integraciones ocupa el alto de la pantalla en todas sus pestañas.
+- 7.6.0 — Cuentas de WhatsApp y Probar APIs pasan a pestañas de Integraciones, no al menú lateral.
+- 7.5.0 — Cuentas de WhatsApp y Probar APIs quedan dentro de Integraciones, en Configuración.
+- 7.4.2 — En el menú lateral, abajo, el orden queda: plegar, perfil y cerrar sesión.
 - 7.4.1 — La hora de los mensajes de WhatsApp recibidos se muestra en hora de Ecuador, igual que los enviados.
 - 7.4.0 — El botón para plegar el menú lateral queda abajo y el menú ya no muestra la versión.
 - 7.3.0 — El menú lateral se pliega con animación y quedan solo los iconos, en lugar de desaparecer.

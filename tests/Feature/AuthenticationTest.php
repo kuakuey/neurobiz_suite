@@ -31,6 +31,7 @@ class AuthenticationTest extends TestCase
             ->assertSee('Eventos hoy')
             ->assertSee('Notificaciones Hey!')
             ->assertSee('Tareas y eventos')
-            ->assertSee('Versión '.config('app.version'));
+            ->assertSee('Versión '.config('app.version'))
+            ->assertSeeInOrder(['Plegar menú', 'Mi perfil', 'Cerrar sesión']);
     }
 }

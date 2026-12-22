@@ -31,7 +31,7 @@ class EventsProductsPagesTest extends TestCase
             ->assertSee('Productos')
             ->assertSee(Offering::query()->first()->name);
 
-        $this->get(route('settings.api-tester'))
+        $this->get(route('settings.integrations', ['tab' => 'apis']))
             ->assertOk()
             ->assertSee('Probar APIs');
     }
@@ -41,7 +41,7 @@ class EventsProductsPagesTest extends TestCase
         $equipo = User::factory()->create(['role' => Role::Equipo]);
 
         $this->actingAs($equipo)
-            ->get(route('settings.api-tester'))
+            ->get(route('settings.integrations', ['tab' => 'apis']))
             ->assertForbidden();
     }
 

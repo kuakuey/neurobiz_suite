@@ -9,19 +9,15 @@ use App\Models\OutboundEvent;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
 #[Title('Integraciones')]
 class Integrations extends Component
 {
+    #[Url]
     public string $tab = 'n8n';
-
-    public string $bot_token = '';
-
-    public string $chatbot_webhook_url = '';
-
-    public bool $chatbot_active = false;
 
     public string $n8n_webhook_url = '';
 
@@ -35,6 +31,8 @@ class Integrations extends Component
 
     public ?string $apiToken = null;
 
+    public bool $showN8nHelp = false;
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
@@ -46,51 +44,19 @@ class Integrations extends Component
         $this->n8n_header_value = (string) ($n8n?->credential('header_value') ?? '');
         $this->n8n_active = (bool) ($n8n?->is_active ?? false);
 
-        $chatbot = Integration::ofType('chatbot');
-        $this->bot_token = (string) ($chatbot?->credential('inbound_token') ?? '');
-        $this->chatbot_webhook_url = (string) ($chatbot?->credential('webhook_url') ?: $chatbot?->base_url);
-        $this->chatbot_active = (bool) ($chatbot?->is_active ?? false);
-    }
-
-    public function generateBotToken(): void
-    {
-        $this->bot_token = Str::random(40);
-    }
-
-    public function saveChatbot(): void
-    {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        $this->chatbot_webhook_url = trim($this->chatbot_webhook_url);
-        $this->bot_token = trim($this->bot_token);
-
-        $this->validate([
-            'chatbot_webhook_url' => [$this->chatbot_active ? 'required' : 'nullable', 'url', 'max:500'],
-            'bot_token' => ['nullable', 'string', 'max:100'],
-        ], [
-            'chatbot_webhook_url.required' => 'Pon la URL del chatbot para activarlo.',
-            'chatbot_webhook_url.url' => 'La URL del chatbot no es válida.',
-        ]);
-
-        if ($this->bot_token === '') {
-            $this->bot_token = Str::random(40);
+        if (! in_array($this->tab, ['n8n', 'whatsapp', 'apis', 'logs'], true)) {
+            $this->tab = 'n8n';
         }
+    }
 
-        Integration::query()->updateOrCreate(
-            ['type' => 'chatbot'],
-            [
-                'name' => 'Chatbot',
-                'base_url' => $this->chatbot_webhook_url,
-                'is_active' => $this->chatbot_active,
-                'credentials' => [
-                    'webhook_url' => $this->chatbot_webhook_url,
-                    'inbound_token' => $this->bot_token,
-                    'hmac_secret' => $this->bot_token,
-                ],
-            ]
-        );
+    public function openN8nHelp(): void
+    {
+        $this->showN8nHelp = true;
+    }
 
-        session()->flash('status', 'Conexión del chatbot guardada.');
+    public function closeN8nHelp(): void
+    {
+        $this->showN8nHelp = false;
     }
 
     public function saveN8n(): void
@@ -102,7 +68,7 @@ class Integrations extends Component
         Integration::query()->updateOrCreate(
             ['type' => 'n8n'],
             [
-                'name' => 'n8n',
+                'name' => 'Webhook',
                 'base_url' => $this->n8n_webhook_url,
                 'is_active' => $this->n8n_active,
                 'credentials' => [
@@ -114,7 +80,7 @@ class Integrations extends Component
             ]
         );
 
-        session()->flash('status', 'n8n guardado.');
+        session()->flash('status', 'Webhook guardado.');
     }
 
     public function generateApiToken(): void
@@ -134,12 +100,150 @@ class Integrations extends Component
 
     public function render()
     {
+        $whatsappReplyUrl = url('/webhooks/whatsapp/bot');
+        $apiBase = url('/api/v1');
+
         return view('livewire.settings.integrations', [
             'inbound' => InboundWebhookLog::query()->latest()->limit(30)->get(),
             'outbound' => OutboundEvent::query()->latest()->limit(30)->get(),
             'diagnosticUrl' => url('/webhooks/diagnostico'),
-            'whatsappReplyUrl' => url('/webhooks/whatsapp/bot'),
-            'apiBase' => url('/api/v1'),
+            'whatsappReplyUrl' => $whatsappReplyUrl,
+            'apiBase' => $apiBase,
+            'n8nWorkflowJson' => $this->n8nWorkflowJson($whatsappReplyUrl, $apiBase),
         ]);
+    }
+
+    private function n8nWorkflowJson(string $whatsappReplyUrl, string $apiBase): string
+    {
+        $hmac = $this->n8n_hmac_secret !== '' ? $this->n8n_hmac_secret : 'TU_HMAC_SECRET';
+        $token = $this->apiToken !== null && $this->apiToken !== '' ? $this->apiToken : 'TU_TOKEN_API';
+
+        $workflow = [
+            'name' => 'NeuroBiz CRM',
+            'nodes' => [
+                [
+                    'parameters' => [
+                        'content' => "## NeuroBiz\n1. n8n → ⋮ → Import from JSON y pega este flujo.\n2. Actívalo y copia la URL de producción del nodo Webhook al CRM.\n3. Si el HMAC o el token API dicen TU_…, pégalos en esos nodos después de generarlos aquí.",
+                        'height' => 300,
+                        'width' => 340,
+                        'color' => 6,
+                    ],
+                    'id' => 'nb-note',
+                    'name' => 'Notas',
+                    'type' => 'n8n-nodes-base.stickyNote',
+                    'typeVersion' => 1,
+                    'position' => [-280, 120],
+                ],
+                [
+                    'parameters' => [
+                        'httpMethod' => 'POST',
+                        'path' => 'crm-neurobiz',
+                        'responseMode' => 'onReceived',
+                        'options' => [],
+                    ],
+                    'id' => 'nb-webhook',
+                    'name' => 'Webhook',
+                    'type' => 'n8n-nodes-base.webhook',
+                    'typeVersion' => 2,
+                    'position' => [180, 280],
+                    'webhookId' => '7c2f1a90-4b6e-4d3a-9f11-0e8c6a5b4d21',
+                ],
+                [
+                    'parameters' => [
+                        'conditions' => [
+                            'options' => [
+                                'caseSensitive' => true,
+                                'leftValue' => '',
+                                'typeValidation' => 'strict',
+                                'version' => 2,
+                            ],
+                            'conditions' => [[
+                                'id' => 'nb-if-wa',
+                                'leftValue' => '={{ $json.type }}',
+                                'rightValue' => 'whatsapp.message.received',
+                                'operator' => [
+                                    'type' => 'string',
+                                    'operation' => 'equals',
+                                    'name' => 'filter.operator.equals',
+                                ],
+                            ]],
+                            'combinator' => 'and',
+                        ],
+                        'options' => [],
+                    ],
+                    'id' => 'nb-if',
+                    'name' => 'Es WhatsApp',
+                    'type' => 'n8n-nodes-base.if',
+                    'typeVersion' => 2.2,
+                    'position' => [460, 280],
+                ],
+                [
+                    'parameters' => [
+                        'method' => 'POST',
+                        'url' => $whatsappReplyUrl,
+                        'sendHeaders' => true,
+                        'headerParameters' => [
+                            'parameters' => [
+                                ['name' => 'X-CRM-Token', 'value' => $hmac],
+                            ],
+                        ],
+                        'sendBody' => true,
+                        'specifyBody' => 'json',
+                        'jsonBody' => '={{ JSON.stringify({ conversation_id: $json.data.conversation_id, text: \'Hola, te escribimos desde NeuroBiz\' }) }}',
+                        'options' => [],
+                    ],
+                    'id' => 'nb-reply',
+                    'name' => 'Responder WhatsApp',
+                    'type' => 'n8n-nodes-base.httpRequest',
+                    'typeVersion' => 4.2,
+                    'position' => [760, 160],
+                ],
+                [
+                    'parameters' => [],
+                    'id' => 'nb-other',
+                    'name' => 'Otros eventos',
+                    'type' => 'n8n-nodes-base.noOp',
+                    'typeVersion' => 1,
+                    'position' => [760, 400],
+                ],
+                [
+                    'parameters' => [
+                        'url' => $apiBase.'/products',
+                        'sendHeaders' => true,
+                        'headerParameters' => [
+                            'parameters' => [
+                                ['name' => 'Authorization', 'value' => 'Bearer '.$token],
+                            ],
+                        ],
+                        'options' => [],
+                    ],
+                    'id' => 'nb-products',
+                    'name' => 'Listar productos',
+                    'type' => 'n8n-nodes-base.httpRequest',
+                    'typeVersion' => 4.2,
+                    'position' => [760, 560],
+                ],
+            ],
+            'connections' => [
+                'Webhook' => [
+                    'main' => [[
+                        ['node' => 'Es WhatsApp', 'type' => 'main', 'index' => 0],
+                    ]],
+                ],
+                'Es WhatsApp' => [
+                    'main' => [
+                        [['node' => 'Responder WhatsApp', 'type' => 'main', 'index' => 0]],
+                        [['node' => 'Otros eventos', 'type' => 'main', 'index' => 0]],
+                    ],
+                ],
+            ],
+            'pinData' => [],
+            'active' => false,
+            'settings' => [
+                'executionOrder' => 'v1',
+            ],
+        ];
+
+        return json_encode($workflow, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
     }
 }

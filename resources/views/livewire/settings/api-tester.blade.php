@@ -1,10 +1,17 @@
-<div class="space-y-6">
-    <x-page-header title="Probar APIs">
-        <p class="page-subtitle">
+<div class="{{ $embedded ? 'no-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain' : 'space-y-6' }}">
+    @unless ($embedded)
+        <x-page-header title="Probar APIs">
+            <p class="page-subtitle">
+                Playground admin para crear y editar contactos, calendarios, productos y agendas. Base:
+                <code class="break-all rounded bg-slate-100 px-1 text-xs">{{ $apiBase }}</code>
+            </p>
+        </x-page-header>
+    @else
+        <p class="text-sm text-slate-500">
             Playground admin para crear y editar contactos, calendarios, productos y agendas. Base:
             <code class="break-all rounded bg-slate-100 px-1 text-xs">{{ $apiBase }}</code>
         </p>
-    </x-page-header>
+    @endunless
 
     @if (session('status'))
         <div class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">{{ session('status') }}</div>
@@ -44,7 +51,7 @@
             <div>
                 <label class="text-xs font-medium uppercase tracking-wide text-slate-500">JSON del contacto</label>
                 <textarea wire:model="requestBody" rows="16" class="mt-1 w-full rounded-lg border-slate-300 font-mono text-xs"></textarea>
-                <p class="mt-1 text-xs text-slate-500">Puedes pegar el JSON de n8n. Ciudad y país van en <code>additional_attributes</code>, o como <code>city</code> y <code>country</code> si el cuerpo es plano. Un teléfono +593 sin país queda como Ecuador.</p>
+                <p class="mt-1 text-xs text-slate-500">Puedes pegar el JSON del webhook. Ciudad y país van en <code>additional_attributes</code>, o como <code>city</code> y <code>country</code> si el cuerpo es plano. Un teléfono +593 sin país queda como Ecuador.</p>
             </div>
         @endif
 

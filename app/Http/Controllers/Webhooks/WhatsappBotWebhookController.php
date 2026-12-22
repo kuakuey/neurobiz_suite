@@ -15,22 +15,17 @@ use RuntimeException;
 class WhatsappBotWebhookController extends Controller
 {
     /**
-     * n8n y el chatbot responden un chat. El mensaje sale por la línea de esa conversación.
+     * n8n responde un chat. El mensaje sale por la línea de esa conversación.
      */
     public function __invoke(Request $request, WhatsappInboxService $inbox): JsonResponse
     {
-        $tokens = array_values(array_filter([
-            (string) (Integration::ofType('chatbot')?->credential('inbound_token') ?? ''),
-            (string) (Integration::active('n8n')?->credential('hmac_secret') ?? ''),
-        ], fn (string $token) => $token !== ''));
-
-        if ($tokens === []) {
-            return response()->json(['message' => 'Ni n8n ni el chatbot tienen token para responder.'], 503);
+        $token = (string) (Integration::active('n8n')?->credential('hmac_secret') ?? '');
+        if ($token === '') {
+            return response()->json(['message' => 'El webhook no tiene token para responder.'], 503);
         }
 
         $given = (string) $request->header('X-CRM-Token', '');
-        $valid = $given !== '' && collect($tokens)->contains(fn (string $token) => hash_equals($token, $given));
-        if (! $valid) {
+        if ($given === '' || ! hash_equals($token, $given)) {
             return response()->json(['message' => 'Token inválido.'], 401);
         }
 

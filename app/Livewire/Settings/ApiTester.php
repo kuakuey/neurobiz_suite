@@ -12,6 +12,8 @@ use Livewire\Component;
 #[Title('Probar APIs')]
 class ApiTester extends Component
 {
+    public bool $embedded = false;
+
     public string $endpoint = 'events.index';
 
     public string $resourceId = '';

@@ -100,7 +100,7 @@
                 </div>
                 <div>
                     <label class="field-label mb-1">Descripción corta</label>
-                    <textarea wire:model="short_description" rows="2" class="w-full" placeholder="Resumen para n8n y fichas"></textarea>
+                    <textarea wire:model="short_description" rows="2" class="w-full" placeholder="Resumen para el webhook y fichas"></textarea>
                     @error('short_description') <p class="field-error">{{ $message }}</p> @enderror
                 </div>
                 <div>

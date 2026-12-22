@@ -8,16 +8,26 @@
     };
 @endphp
 
-<div class="space-y-6">
-    <x-page-header title="WhatsApp" subtitle="Líneas conectadas a la API oficial, pruebas y datos para Meta.">
-        <x-slot:actions>
+<div class="{{ $embedded ? 'no-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain' : 'space-y-6' }}">
+    @unless ($embedded)
+        <x-page-header title="WhatsApp" subtitle="Líneas conectadas a la API oficial, pruebas y datos para Meta.">
+            <x-slot:actions>
+                <a href="{{ route('whatsapp.inbox') }}" wire:navigate class="btn btn-secondary">Ver chats</a>
+                <button type="button" wire:click="newAccount" class="btn btn-primary">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                    Agregar línea
+                </button>
+            </x-slot:actions>
+        </x-page-header>
+    @else
+        <div class="flex flex-wrap justify-end gap-2">
             <a href="{{ route('whatsapp.inbox') }}" wire:navigate class="btn btn-secondary">Ver chats</a>
             <button type="button" wire:click="newAccount" class="btn btn-primary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                 Agregar línea
             </button>
-        </x-slot:actions>
-    </x-page-header>
+        </div>
+    @endunless
 
     {{-- Datos para Meta --}}
     <section class="glass-strong rounded-2xl p-5">
