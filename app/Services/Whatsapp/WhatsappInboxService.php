@@ -245,6 +245,7 @@ class WhatsappInboxService
                 'direction' => $direction,
                 'type' => (string) ($message['type'] ?? 'unknown'),
                 'body' => $body,
+                'media' => $this->mediaFrom($message),
                 'status' => $status,
                 'wa_timestamp' => $at,
             ]);
@@ -399,6 +400,59 @@ class WhatsappInboxService
             ),
             default => '[Mensaje]',
         };
+    }
+
+    /**
+     * Id, pie de foto y metadatos que Meta manda con audios, fotos y archivos.
+     *
+     * @param  array<string, mixed>  $message
+     * @return array<string, mixed>|null
+     */
+    private function mediaFrom(array $message): ?array
+    {
+        $type = (string) ($message['type'] ?? '');
+        $block = is_array($message[$type] ?? null) ? $message[$type] : null;
+
+        if (in_array($type, ['image', 'video', 'audio', 'document', 'sticker'], true) && $block) {
+            $media = array_filter([
+                'id' => $this->text($block['id'] ?? null),
+                'mime_type' => $this->text($block['mime_type'] ?? null),
+                'sha256' => $this->text($block['sha256'] ?? null),
+                'caption' => $this->text($block['caption'] ?? null),
+                'filename' => $this->text($block['filename'] ?? null),
+            ], fn ($value) => $value !== null);
+
+            if (! empty($block['voice'])) {
+                $media['voice'] = true;
+            }
+            if (array_key_exists('animated', $block)) {
+                $media['animated'] = (bool) $block['animated'];
+            }
+
+            return $media !== [] ? $media : null;
+        }
+
+        if ($type === 'location' && $block) {
+            $location = array_filter([
+                'latitude' => $block['latitude'] ?? null,
+                'longitude' => $block['longitude'] ?? null,
+                'name' => $this->text($block['name'] ?? null),
+                'address' => $this->text($block['address'] ?? null),
+            ], fn ($value) => $value !== null && $value !== '');
+
+            return $location !== [] ? $location : null;
+        }
+
+        if ($type === 'reaction' && $block) {
+            $reaction = array_filter([
+                'emoji' => $this->text($block['emoji'] ?? null),
+                'reacted_message_id' => $this->text($block['message_id'] ?? null),
+            ], fn ($value) => $value !== null);
+
+            return $reaction !== [] ? $reaction : null;
+        }
+
+        return null;
     }
 
     private function caption(mixed $media, string $label): string

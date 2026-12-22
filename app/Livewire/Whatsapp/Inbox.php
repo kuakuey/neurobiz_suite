@@ -8,6 +8,7 @@ use App\Models\Pipeline;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Services\DealService;
+use App\Services\Whatsapp\WhatsappAutomation;
 use App\Services\Whatsapp\WhatsappDemo;
 use App\Services\Whatsapp\WhatsappInboxService;
 use Livewire\Attributes\Layout;
@@ -84,6 +85,22 @@ class Inbox extends Component
     {
         $this->selected = null;
         $this->draft = '';
+    }
+
+    public function toggleBot(WhatsappAutomation $automation): void
+    {
+        $conversation = $this->selectedConversation();
+        if (! $conversation) {
+            return;
+        }
+
+        abort_unless($this->canReply($conversation), 403);
+
+        $conversation->bot_active = ! $conversation->bot_active;
+        $conversation->save();
+
+        $automation->notifyBotToggled($conversation, (bool) $conversation->bot_active);
+        $this->dispatch('toast', message: $conversation->bot_active ? 'Bot activado en este chat.' : 'Bot desactivado.');
     }
 
     public function send(WhatsappInboxService $inbox): void

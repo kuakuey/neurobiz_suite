@@ -14,6 +14,7 @@ class WhatsappMessage extends Model
         'direction',
         'type',
         'body',
+        'media',
         'status',
         'error',
         'wa_timestamp',
@@ -22,6 +23,7 @@ class WhatsappMessage extends Model
     protected function casts(): array
     {
         return [
+            'media' => 'array',
             'wa_timestamp' => 'datetime',
         ];
     }

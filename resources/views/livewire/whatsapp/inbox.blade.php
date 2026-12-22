@@ -114,6 +114,9 @@
                                         @if ($conversation->isDemo())
                                             <span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Demo</span>
                                         @endif
+                                        @if ($conversation->bot_active)
+                                            <span class="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">Bot</span>
+                                        @endif
                                     </span>
                                     <span class="shrink-0 text-[11px] {{ $conversation->unread_count > 0 ? 'font-semibold text-violet-700' : 'text-slate-400' }}">{{ $listTime($conversation->last_message_at) }}</span>
                                 </span>
@@ -167,6 +170,11 @@
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
+                        @if ($selectedConversation->bot_active)
+                            <button type="button" wire:click="toggleBot" class="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-medium text-violet-800 hover:bg-violet-200" title="Desactivar bot">
+                                <span class="h-1.5 w-1.5 rounded-full bg-violet-500"></span>Bot activo
+                            </button>
+                        @endif
                         @if ($remaining)
                             <span class="mr-1 hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium text-emerald-800 sm:inline-flex" title="Tiempo para responder con texto libre">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ventana: {{ $remaining }}
@@ -252,6 +260,12 @@
 
                 <div class="border-t border-violet-100/80 bg-white/70 p-3">
                     @if ($canReply && $selectedConversation->withinServiceWindow())
+                        @unless ($selectedConversation->bot_active)
+                            <button type="button" wire:click="toggleBot" class="btn btn-secondary btn-sm mb-2 w-full sm:w-auto">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8M8 12h8"/><circle cx="12" cy="12" r="9"/></svg>
+                                Activar bot
+                            </button>
+                        @endunless
                         <form wire:submit="send" class="flex items-end gap-2">
                             <textarea
                                 wire:model="draft"

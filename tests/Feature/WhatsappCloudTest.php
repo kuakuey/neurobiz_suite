@@ -603,8 +603,115 @@ class WhatsappCloudTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
             && $request['type'] === 'whatsapp.message.received'
             && $request['data']['text'] === 'Quiero información'
+            && $request['data']['message_type'] === 'text'
+            && $request['data']['message_label'] === 'Texto'
+            && $request['data']['bot_active'] === false
             && $request->hasHeader('X-CRM-Signature'));
         Http::assertNotSent(fn ($request) => $request->url() === 'https://bot.test/hook');
+    }
+
+    public function test_n8n_receives_the_kind_of_whatsapp_message(): void
+    {
+        $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        Http::fake(['*' => Http::response('ok')]);
+
+        $this->postWebhook($this->mediaPayload('wamid.IMG', 'image', [
+            'id' => 'media.img',
+            'mime_type' => 'image/jpeg',
+            'caption' => 'La fachada',
+        ]))->assertOk();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['data']['message_type'] === 'image'
+            && $request['data']['message_label'] === 'Imagen'
+            && $request['data']['media_id'] === 'media.img'
+            && $request['data']['mime_type'] === 'image/jpeg'
+            && $request['data']['caption'] === 'La fachada'
+            && $request['data']['text'] === '[Imagen] La fachada');
+
+        $this->postWebhook($this->mediaPayload('wamid.AUD', 'audio', [
+            'id' => 'media.aud',
+            'mime_type' => 'audio/ogg',
+            'voice' => true,
+        ]))->assertOk();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['data']['message_type'] === 'audio'
+            && $request['data']['message_label'] === 'Audio'
+            && $request['data']['media_id'] === 'media.aud'
+            && $request['data']['is_voice_note'] === true
+            && $request['data']['text'] === '[Audio]');
+
+        $this->postWebhook($this->mediaPayload('wamid.STK', 'sticker', [
+            'id' => 'media.stk',
+            'mime_type' => 'image/webp',
+            'animated' => true,
+        ]))->assertOk();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['data']['message_type'] === 'sticker'
+            && $request['data']['media_id'] === 'media.stk'
+            && $request['data']['is_animated'] === true);
+
+        $stored = WhatsappMessage::query()->where('wa_message_id', 'wamid.IMG')->firstOrFail();
+        $this->assertSame('image', $stored->type);
+        $this->assertSame('media.img', $stored->media['id'] ?? null);
+    }
+
+    public function test_inbox_toggles_the_bot_and_notifies_n8n(): void
+    {
+        $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => WhatsappAccount::query()->value('id'),
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Cristhian',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        $inbox = Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Activar bot')
+            ->assertDontSee('Bot activo')
+            ->call('toggleBot')
+            ->assertSee('Bot activo')
+            ->assertDontSee('Activar bot');
+
+        $this->assertTrue($conversation->fresh()->bot_active);
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.activated')->count());
+
+        $inbox->call('toggleBot')->assertSee('Activar bot')->assertDontSee('Bot activo');
+        $this->assertFalse($conversation->fresh()->bot_active);
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.deactivated')->count());
+
+        $this->app->terminate();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.bot.activated'
+            && $request['data']['conversation_id'] === $conversation->id
+            && $request['data']['bot_active'] === true);
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.bot.deactivated'
+            && $request['data']['bot_active'] === false);
     }
 
     public function test_n8n_replies_through_the_line_of_the_chat(): void
@@ -752,6 +859,30 @@ class WhatsappCloudTest extends TestCase
      */
     private function textPayload(string $id, string $body, string $phoneNumberId = '1001'): array
     {
+        return $this->incomingPayload($id, [
+            'type' => 'text',
+            'text' => ['body' => $body],
+        ], $phoneNumberId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $media
+     * @return array<string, mixed>
+     */
+    private function mediaPayload(string $id, string $type, array $media, string $phoneNumberId = '1001'): array
+    {
+        return $this->incomingPayload($id, [
+            'type' => $type,
+            $type => $media,
+        ], $phoneNumberId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $message
+     * @return array<string, mixed>
+     */
+    private function incomingPayload(string $id, array $message, string $phoneNumberId = '1001'): array
+    {
         return [
             'entry' => [[
                 'changes' => [[
@@ -766,8 +897,7 @@ class WhatsappCloudTest extends TestCase
                             'from' => '593995737927',
                             'id' => $id,
                             'timestamp' => (string) now()->timestamp,
-                            'type' => 'text',
-                            'text' => ['body' => $body],
+                            ...$message,
                         ]],
                     ],
                 ]],

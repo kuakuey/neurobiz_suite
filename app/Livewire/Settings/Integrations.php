@@ -190,6 +190,8 @@ class Integrations extends Component
     {
         return match ($type) {
             'whatsapp.message.received' => 'WhatsApp recibido',
+            'whatsapp.bot.activated' => 'Bot activado',
+            'whatsapp.bot.deactivated' => 'Bot desactivado',
             'person.created' => 'Contacto creado',
             'person.updated' => 'Contacto actualizado',
             'deal.created' => 'Oportunidad creada',
