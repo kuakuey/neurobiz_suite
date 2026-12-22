@@ -89,56 +89,6 @@ class Inbox extends Component
         $this->draft = '';
     }
 
-    public function deleteConversation(): void
-    {
-        $conversation = $this->selectedConversation();
-        if (! $conversation || $conversation->isDemo()) {
-            return;
-        }
-
-        abort_unless($this->canReply($conversation), 403);
-
-        $conversation->delete();
-        $this->selected = null;
-        $this->draft = '';
-        $this->dispatch('toast', message: 'Chat borrado.');
-    }
-
-    public function deleteAllConversations(): void
-    {
-        $user = auth()->user();
-        if (! $user) {
-            return;
-        }
-
-        $deleted = 0;
-        WhatsappConversation::query()
-            ->with('person')
-            ->visibleTo($user)
-            ->where(function ($query) {
-                $query->where('wa_id', '!=', WhatsappDemo::WA_ID)
-                    ->orWhereNotNull('whatsapp_account_id');
-            })
-            ->orderBy('id')
-            ->get()
-            ->each(function (WhatsappConversation $conversation) use (&$deleted) {
-                if (! $this->canReply($conversation)) {
-                    return;
-                }
-
-                $conversation->delete();
-                $deleted++;
-            });
-
-        if ($deleted === 0) {
-            return;
-        }
-
-        $this->selected = null;
-        $this->draft = '';
-        $this->dispatch('toast', message: $deleted === 1 ? 'Chat borrado.' : 'Se borraron '.$deleted.' chats.');
-    }
-
     public function toggleBot(WhatsappAutomation $automation): void
     {
         $conversation = $this->selectedConversation();
@@ -412,7 +362,6 @@ class Inbox extends Component
             'canReply' => $selectedConversation ? $this->canReply($selectedConversation) : false,
             'canSaveContact' => (bool) $user?->canEditAnyCrm(),
             'canUseCrmActions' => $selectedConversation ? $this->canUseCrmActions($selectedConversation) : false,
-            'canClearInbox' => $conversations->contains(fn (WhatsappConversation $conversation) => ! $conversation->isDemo() && $this->canReply($conversation)),
             'pipelines' => $pipelines,
             'dealStages' => $pipelines->firstWhere('id', $this->dealPipelineId)?->stages ?? collect(),
             'offerings' => $crmOpen

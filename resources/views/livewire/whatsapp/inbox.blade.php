@@ -63,16 +63,6 @@
 
     <x-page-header title="WhatsApp" subtitle="Chats de tus líneas de la API oficial.">
         <x-slot:actions>
-            @if ($canClearInbox)
-                <button
-                    type="button"
-                    wire:click="deleteAllConversations"
-                    wire:confirm="¿Borrar todos los chats? Se eliminan los mensajes. Los contactos se quedan. Si llega un WhatsApp nuevo, el chat vuelve a aparecer."
-                    class="btn btn-secondary btn-sm text-rose-700 hover:bg-rose-50"
-                >
-                    Vaciar chats
-                </button>
-            @endif
             @if (auth()->user()?->isAdmin())
                 <a href="{{ route('settings.whatsapp') }}" wire:navigate class="btn btn-secondary btn-sm">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -208,23 +198,6 @@
                                     <circle cx="10" cy="8" r="3.2"/>
                                     <path stroke-linecap="round" d="M3.8 19c1.1-3.2 3.2-4.8 6.2-4.8 1.2 0 2.3.3 3.2.8"/>
                                     <path stroke-linecap="round" d="M18 14v6M15 17h6"/>
-                                </svg>
-                            </button>
-                        @endif
-                        @if ($canReply && ! $selectedConversation->isDemo())
-                            <button
-                                type="button"
-                                wire:click="deleteConversation"
-                                wire:confirm="¿Borrar este chat? Se eliminan los mensajes. El contacto se queda. Si llega un WhatsApp nuevo, el chat vuelve a aparecer."
-                                class="btn-icon btn-icon-danger"
-                                title="Borrar chat"
-                                aria-label="Borrar chat"
-                            >
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 11v6M14 11v6"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
                                 </svg>
                             </button>
                         @endif
