@@ -28,6 +28,12 @@
 
         return $date->isToday() ? $date->format('H:i') : ($date->isYesterday() ? 'Ayer' : $date->format('d/m'));
     };
+    $typeStyles = [
+        'lead' => 'bg-slate-100 text-slate-600',
+        'seguimiento' => 'bg-amber-100/80 text-amber-700',
+        'prospecto' => 'bg-violet-100/80 text-violet-700',
+        'cliente' => 'bg-emerald-100/80 text-emerald-700',
+    ];
 @endphp
 
 <div class="space-y-4" wire:poll.15s.visible>
@@ -126,10 +132,8 @@
                                         <span class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-violet-600 px-1.5 text-[11px] font-semibold text-white">{{ $conversation->unread_count }}</span>
                                     @endif
                                 </span>
-                                @if ($accounts->count() > 1 && $conversation->account)
-                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-100/80 px-2 py-0.5 text-[10px] font-medium text-violet-700">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-violet-500"></span>{{ $conversation->account->name }}
-                                    </span>
+                                @if ($conversation->person)
+                                    <span class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium {{ $typeStyles[$conversation->person->contactType()] }}">{{ $conversation->person->contactTypeLabel() }}</span>
                                 @endif
                             </span>
                         </button>
@@ -161,12 +165,12 @@
                             @if ($selectedConversation->isDemo())
                                 <span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Demo</span>
                             @endif
+                            @if ($selectedConversation->person)
+                                <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium {{ $typeStyles[$selectedConversation->person->contactType()] }}">{{ $selectedConversation->person->contactTypeLabel() }}</span>
+                            @endif
                         </h2>
                         <p class="truncate text-xs text-slate-500">
                             {{ $selectedConversation->phone_e164 ?: '+'.$selectedConversation->wa_id }}
-                            @if ($selectedConversation->account)
-                                · Línea {{ $selectedConversation->account->name }}
-                            @endif
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">

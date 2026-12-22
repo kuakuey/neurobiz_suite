@@ -560,6 +560,34 @@ class WhatsappCloudTest extends TestCase
         Http::assertSent(fn ($request) => str_contains($request->url(), '/2002/messages'));
     }
 
+    public function test_inbox_shows_the_contact_type_instead_of_the_line(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $person = Person::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'Carla Vega',
+            'profile' => ['contact_type' => 'prospecto'],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Carla Vega',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Carla Vega')
+            ->assertSee('Prospecto')
+            ->assertDontSee('Línea Ventas')
+            ->assertSeeHtml('bg-violet-100/80 text-violet-700');
+    }
+
     public function test_only_admins_open_the_whatsapp_settings(): void
     {
         $this->actingAs(User::factory()->create(['role' => Role::Equipo]))

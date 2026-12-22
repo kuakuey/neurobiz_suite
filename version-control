@@ -1,4 +1,4 @@
-8.6.1
+8.7.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.7.0 — En WhatsApp, cada chat muestra el tipo de contacto (Lead, En seguimiento, Prospecto, Cliente) por color, en lugar de la línea.
 - 8.6.1 — Al guardar el contacto, el nombre editado sale en la ficha, en el aviso y en el chat de WhatsApp.
 - 8.6.0 — En cada chat de WhatsApp hay Activar bot: avisa a n8n y, si está activo, el botón se oculta para escribir.
 - 8.5.0 — El aviso a n8n de un WhatsApp dice si es texto, audio, imagen, video, sticker u otro, y manda el id del archivo si Meta lo envía.
