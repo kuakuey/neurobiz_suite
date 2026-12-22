@@ -152,6 +152,7 @@ class WhatsappAutomation
             'name' => $conversation->displayName(),
             'person_id' => $conversation->person_id,
             'bot_active' => (bool) $conversation->bot_active,
+            'requiere_asesor' => (bool) $conversation->needs_advisor,
         ];
     }
 

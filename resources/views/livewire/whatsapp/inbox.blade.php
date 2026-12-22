@@ -133,6 +133,9 @@
                                         @if ($conversation->bot_active)
                                             <span class="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">Bot</span>
                                         @endif
+                                        @if ($conversation->needs_advisor)
+                                            <span class="shrink-0 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Requiere asesor</span>
+                                        @endif
                                     </span>
                                     <span class="shrink-0 text-[11px] {{ $conversation->unread_count > 0 ? 'font-semibold text-violet-700' : 'text-slate-400' }}">{{ $listTime($conversation->last_message_at) }}</span>
                                 </span>
@@ -179,13 +182,18 @@
                                 <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium {{ $typeStyles[$selectedConversation->person->contactType()] }}">{{ $selectedConversation->person->contactTypeLabel() }}</span>
                             @endif
                         </h2>
-                        @if ($remaining)
-                            <p class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800" title="Tiempo para responder con texto libre">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ventana: {{ $remaining }}
-                            </p>
-                        @else
-                            <p class="mt-0.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Ventana cerrada</p>
-                        @endif
+                        <div class="mt-0.5 flex flex-wrap items-center gap-1">
+                            @if ($remaining)
+                                <p class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800" title="Tiempo para responder con texto libre">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ventana: {{ $remaining }}
+                                </p>
+                            @else
+                                <p class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Ventana cerrada</p>
+                            @endif
+                            @if ($selectedConversation->needs_advisor)
+                                <span class="inline-flex rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">Requiere asesor</span>
+                            @endif
+                        </div>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
                         @if ($canUseCrmActions)

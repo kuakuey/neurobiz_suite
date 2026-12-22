@@ -20,6 +20,7 @@ class WhatsappConversation extends Model
         'last_message_preview',
         'unread_count',
         'bot_active',
+        'needs_advisor',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class WhatsappConversation extends Model
             'last_inbound_at' => 'datetime',
             'unread_count' => 'integer',
             'bot_active' => 'boolean',
+            'needs_advisor' => 'boolean',
         ];
     }
 

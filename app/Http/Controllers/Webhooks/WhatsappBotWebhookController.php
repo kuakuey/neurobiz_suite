@@ -30,27 +30,42 @@ class WhatsappBotWebhookController extends Controller
         }
 
         $data = $request->validate([
-            'text' => ['required', 'string', 'max:4096'],
+            'text' => ['nullable', 'string', 'max:4096'],
+            'requiere_asesor' => ['sometimes', 'boolean'],
             'conversation_id' => ['nullable', 'integer'],
             'phone_number_id' => ['nullable', 'string', 'max:40'],
             'to' => ['nullable', 'string', 'max:32'],
         ]);
+
+        $text = trim((string) ($data['text'] ?? ''));
+        $hasAdvisorFlag = $request->exists('requiere_asesor');
+        if ($text === '' && ! $hasAdvisorFlag) {
+            return response()->json(['message' => 'Indica text o requiere_asesor.'], 422);
+        }
 
         $conversation = $this->conversation($data);
         if (! $conversation) {
             return response()->json(['message' => 'No encuentro ese chat. Indica conversation_id, o la línea y el número.'], 404);
         }
 
+        $message = null;
         try {
-            $message = $inbox->sendText($conversation, null, $data['text']);
+            if ($text !== '') {
+                $message = $inbox->sendText($conversation, null, $text);
+            }
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        if ($hasAdvisorFlag) {
+            $inbox->applyAdvisorRequest($conversation, $request->boolean('requiere_asesor'));
         }
 
         return response()->json([
             'ok' => true,
             'conversation_id' => $conversation->id,
-            'message_id' => $message->id,
+            'message_id' => $message?->id,
+            'requiere_asesor' => (bool) $conversation->fresh()?->needs_advisor,
         ]);
     }
 

@@ -85,6 +85,7 @@ class WhatsappDemo
         $conversation->forceFill([
             'last_message_at' => now(),
             'last_message_preview' => Str::limit($body, 140),
+            'needs_advisor' => false,
         ])->save();
 
         return $message;

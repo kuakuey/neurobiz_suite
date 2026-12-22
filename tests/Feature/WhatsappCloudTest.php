@@ -638,6 +638,7 @@ class WhatsappCloudTest extends TestCase
             && $request['data']['message_type'] === 'text'
             && $request['data']['message_label'] === 'Texto'
             && $request['data']['bot_active'] === false
+            && $request['data']['requiere_asesor'] === false
             && $request->hasHeader('X-CRM-Signature'));
         Http::assertNotSent(fn ($request) => $request->url() === 'https://bot.test/hook');
     }
@@ -891,6 +892,61 @@ class WhatsappCloudTest extends TestCase
             'conversation_id' => $conversation->id,
             'text' => 'Tarde',
         ], ['X-CRM-Token' => 'n8n-secret'])->assertStatus(422);
+    }
+
+    public function test_n8n_can_mark_a_chat_as_needing_an_advisor(): void
+    {
+        $account = $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Cristhian',
+            'bot_active' => true,
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'requiere_asesor' => true,
+        ], ['X-CRM-Token' => 'n8n-secret'])
+            ->assertOk()
+            ->assertJsonPath('requiere_asesor', true);
+
+        $conversation->refresh();
+        $this->assertTrue($conversation->needs_advisor);
+        $this->assertFalse($conversation->bot_active);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Requiere asesor')
+            ->assertSee('Escribe un mensaje');
+
+        $this->postWebhook($this->textPayload('wamid.ADV', 'Sigo aquí'))->assertOk();
+        $this->app->terminate();
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.message.received'
+            && $request['data']['requiere_asesor'] === true);
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'requiere_asesor' => false,
+        ], ['X-CRM-Token' => 'n8n-secret'])
+            ->assertOk()
+            ->assertJsonPath('requiere_asesor', false);
+        $this->assertFalse($conversation->fresh()->needs_advisor);
     }
 
     public function test_inbox_creates_a_demo_conversation_when_whatsapp_is_disconnected(): void

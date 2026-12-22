@@ -1,4 +1,4 @@
-8.11.2
+8.12.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.12.0 — Si un chat de WhatsApp requiere asesor, muestra una etiqueta roja y n8n recibe requiere_asesor en el data.
 - 8.11.2 — El bot global solo define el valor por defecto de los chats nuevos; los que ya existen no cambian.
 - 8.11.1 — En WhatsApp ya no está el botón Líneas del encabezado.
 - 8.11.0 — En WhatsApp hay un interruptor de bot global: enciende o apaga el bot en todos los chats y avisa a n8n.

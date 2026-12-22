@@ -89,7 +89,35 @@ class WhatsappInboxService
             'last_message_preview' => Str::limit($body, 140),
         ])->save();
 
+        if ($user) {
+            $this->clearAdvisorRequest($conversation);
+        }
+
         return $message;
+    }
+
+    public function applyAdvisorRequest(WhatsappConversation $conversation, bool $needed): void
+    {
+        $botWasOn = (bool) $conversation->bot_active;
+        $conversation->needs_advisor = $needed;
+        if ($needed) {
+            $conversation->bot_active = false;
+        }
+        $conversation->save();
+
+        if ($needed && $botWasOn) {
+            $this->automation->notifyBotToggled($conversation, false);
+        }
+    }
+
+    public function clearAdvisorRequest(WhatsappConversation $conversation): void
+    {
+        if (! $conversation->needs_advisor) {
+            return;
+        }
+
+        $conversation->needs_advisor = false;
+        $conversation->save();
     }
 
     public function saveAsContact(WhatsappConversation $conversation, User $owner): Person

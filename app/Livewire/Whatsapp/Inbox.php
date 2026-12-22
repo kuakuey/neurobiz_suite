@@ -110,6 +110,9 @@ class Inbox extends Component
         abort_unless($this->canReply($conversation), 403);
 
         $conversation->bot_active = ! $conversation->bot_active;
+        if ($conversation->bot_active) {
+            $conversation->needs_advisor = false;
+        }
         $conversation->save();
 
         $automation->notifyBotToggled($conversation, (bool) $conversation->bot_active);
