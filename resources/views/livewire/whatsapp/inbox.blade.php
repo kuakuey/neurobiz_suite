@@ -63,6 +63,16 @@
 
     <x-page-header title="WhatsApp" subtitle="Chats de tus líneas de la API oficial.">
         <x-slot:actions>
+            @if ($canClearInbox)
+                <button
+                    type="button"
+                    wire:click="deleteAllConversations"
+                    wire:confirm="¿Borrar todos los chats? Se eliminan los mensajes. Los contactos se quedan. Si llega un WhatsApp nuevo, el chat vuelve a aparecer."
+                    class="btn btn-secondary btn-sm text-rose-700 hover:bg-rose-50"
+                >
+                    Vaciar chats
+                </button>
+            @endif
             @if (auth()->user()?->isAdmin())
                 <a href="{{ route('settings.whatsapp') }}" wire:navigate class="btn btn-secondary btn-sm">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -169,38 +179,24 @@
                                 <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium {{ $typeStyles[$selectedConversation->person->contactType()] }}">{{ $selectedConversation->person->contactTypeLabel() }}</span>
                             @endif
                         </h2>
-                        <p class="truncate text-xs text-slate-500">
-                            {{ $selectedConversation->phone_e164 ?: '+'.$selectedConversation->wa_id }}
-                        </p>
+                        @if ($remaining)
+                            <p class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800" title="Tiempo para responder con texto libre">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ventana: {{ $remaining }}
+                            </p>
+                        @else
+                            <p class="mt-0.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Ventana cerrada</p>
+                        @endif
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
-                        @if ($selectedConversation->bot_active)
-                            <button type="button" wire:click="toggleBot" class="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-medium text-violet-800 hover:bg-violet-200" title="Desactivar bot">
-                                <span class="h-1.5 w-1.5 rounded-full bg-violet-500"></span>Bot activo
-                            </button>
-                        @endif
-                        @if ($remaining)
-                            <span class="mr-1 hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium text-emerald-800 sm:inline-flex" title="Tiempo para responder con texto libre">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ventana: {{ $remaining }}
-                            </span>
-                        @else
-                            <span class="mr-1 hidden rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800 sm:inline-flex">Ventana cerrada</span>
-                        @endif
                         @if ($canUseCrmActions)
-                            <button type="button" wire:click="openActivityModal" class="btn-icon hover:text-violet-700" title="Agregar al historial" aria-label="Agregar al historial">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" d="M8 7h8M8 12h8M8 17h5"/>
-                                    <path stroke-linecap="round" d="M5 4h14v16H5z"/>
-                                </svg>
-                            </button>
-                            <button type="button" wire:click="openDealModal" class="btn-icon hover:text-violet-700" title="Crear en pipeline" aria-label="Crear en pipeline">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" d="M4 6h5v12H4zM10 6h5v8h-5zM16 6h4v5h-4z"/>
+                            <button type="button" wire:click="openPlusModal" class="btn-icon hover:text-violet-700" title="Agregar" aria-label="Agregar">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" d="M12 5v14M5 12h14"/>
                                 </svg>
                             </button>
                         @endif
                         @if ($selectedConversation->person)
-                            <a href="{{ route('people.show', $selectedConversation->person) }}" class="btn-icon hover:text-violet-700" title="Ver contacto" aria-label="Ver contacto" wire:navigate>
+                            <a href="{{ route('people.show', $selectedConversation->person) }}" class="btn-icon hover:text-violet-700" title="Contacto" aria-label="Contacto" wire:navigate>
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <circle cx="12" cy="8" r="3.2"/>
                                     <path stroke-linecap="round" d="M5.5 19c1.2-3.2 3.5-4.8 6.5-4.8s5.3 1.6 6.5 4.8"/>
@@ -213,6 +209,36 @@
                                     <path stroke-linecap="round" d="M3.8 19c1.1-3.2 3.2-4.8 6.2-4.8 1.2 0 2.3.3 3.2.8"/>
                                     <path stroke-linecap="round" d="M18 14v6M15 17h6"/>
                                 </svg>
+                            </button>
+                        @endif
+                        @if ($canReply && ! $selectedConversation->isDemo())
+                            <button
+                                type="button"
+                                wire:click="deleteConversation"
+                                wire:confirm="¿Borrar este chat? Se eliminan los mensajes. El contacto se queda. Si llega un WhatsApp nuevo, el chat vuelve a aparecer."
+                                class="btn-icon btn-icon-danger"
+                                title="Borrar chat"
+                                aria-label="Borrar chat"
+                            >
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 11v6M14 11v6"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                                </svg>
+                            </button>
+                        @endif
+                        @if ($canReply)
+                            <button
+                                type="button"
+                                wire:click="toggleBot"
+                                role="switch"
+                                aria-checked="{{ $selectedConversation->bot_active ? 'true' : 'false' }}"
+                                aria-label="{{ $selectedConversation->bot_active ? 'Desactivar bot' : 'Activar bot' }}"
+                                title="{{ $selectedConversation->bot_active ? 'Bot activo' : 'Activar bot' }}"
+                                class="switch-bot {{ $selectedConversation->bot_active ? 'is-on' : 'is-off' }}"
+                            >
+                                <span class="switch-bot-knob"></span>
                             </button>
                         @endif
                     </div>
@@ -263,13 +289,9 @@
                 </div>
 
                 <div class="border-t border-violet-100/80 bg-white/70 p-3">
-                    @if ($canReply && $selectedConversation->withinServiceWindow())
-                        @unless ($selectedConversation->bot_active)
-                            <button type="button" wire:click="toggleBot" class="btn btn-secondary btn-sm mb-2 w-full sm:w-auto">
-                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8M8 12h8"/><circle cx="12" cy="12" r="9"/></svg>
-                                Activar bot
-                            </button>
-                        @endunless
+                    @if ($canReply && $selectedConversation->withinServiceWindow() && $selectedConversation->bot_active)
+                        <p class="px-1 text-sm text-slate-500">El bot está atendiendo este chat. Apágalo para escribir.</p>
+                    @elseif ($canReply && $selectedConversation->withinServiceWindow())
                         <form wire:submit="send" class="flex items-end gap-2">
                             <textarea
                                 wire:model="draft"
@@ -285,13 +307,9 @@
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
                             </button>
                         </form>
-                        <p class="mt-1.5 px-1 text-[11px] text-slate-400">
-                            @if ($selectedConversation->isDemo())
-                                Demostración: el mensaje se queda en este chat y no sale a WhatsApp.
-                            @else
-                                Enter envía · Shift + Enter hace un salto de línea
-                            @endif
-                        </p>
+                        @if ($selectedConversation->isDemo())
+                            <p class="mt-1.5 px-1 text-[11px] text-slate-400">Demostración: el mensaje se queda en este chat y no sale a WhatsApp.</p>
+                        @endif
                         @error('draft') <p class="field-error">{{ $message }}</p> @enderror
                     @elseif ($canReply)
                         <div class="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
@@ -314,96 +332,98 @@
         </section>
     </div>
 
-    @if ($crmModal === 'activity')
+    @if ($crmModal === 'plus')
         @teleport('body')
             <x-modal
-                title="Agregar al historial"
-                subtitle="Queda registrado en la ficha del contacto."
+                title="Agregar"
+                subtitle="{{ $crmTab === 'pipeline' ? 'Abre una oportunidad vinculada a este contacto.' : 'Queda registrado en la ficha del contacto.' }}"
                 kicker="WhatsApp"
                 close="closeCrmModal"
-                form="saveActivity"
+                form="{{ $crmTab === 'pipeline' ? 'saveDeal' : 'saveActivity' }}"
                 size="md"
             >
-                <label class="block">
-                    <span class="field-label">Tipo</span>
-                    <select wire:model="activityType" class="mt-1 w-full !pr-8">
-                        <option value="note">Nota</option>
-                        <option value="task">Tarea</option>
-                        <option value="call">Llamada</option>
-                        <option value="whatsapp">WhatsApp</option>
-                        <option value="meeting">Reunión</option>
-                    </select>
-                </label>
-                <label class="block">
-                    <span class="field-label">Descripción</span>
-                    <textarea wire:model="activityTitle" rows="3" class="mt-1 w-full" placeholder="Qué pasó o qué hay que hacer"></textarea>
-                    @error('activityTitle') <span class="field-error block">{{ $message }}</span> @enderror
-                </label>
-                <label class="block">
-                    <span class="field-label">Fecha <span class="font-normal text-slate-400">· opcional</span></span>
-                    <input type="datetime-local" wire:model="activityDue" class="mt-1 w-full">
-                </label>
-                <x-slot:footer>
-                    <button type="button" wire:click="closeCrmModal" class="btn btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar en historial</button>
-                </x-slot:footer>
-            </x-modal>
-        @endteleport
-    @endif
-
-    @if ($crmModal === 'deal')
-        @teleport('body')
-            <x-modal
-                title="Crear en pipeline"
-                subtitle="Abre una oportunidad vinculada a este contacto."
-                kicker="WhatsApp"
-                close="closeCrmModal"
-                form="saveDeal"
-                size="md"
-            >
-                <label class="block">
-                    <span class="field-label">Título</span>
-                    <input type="text" wire:model="dealTitle" class="mt-1 w-full">
-                    @error('dealTitle') <span class="field-error block">{{ $message }}</span> @enderror
-                </label>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <label class="block">
-                        <span class="field-label">Pipeline</span>
-                        <select wire:model.live="dealPipelineId" class="mt-1 w-full !pr-8">
-                            @foreach ($pipelines as $pipeline)
-                                <option value="{{ $pipeline->id }}">{{ $pipeline->name }}</option>
-                            @endforeach
-                        </select>
-                        @error('dealPipelineId') <span class="field-error block">{{ $message }}</span> @enderror
-                    </label>
-                    <label class="block">
-                        <span class="field-label">Etapa</span>
-                        <select wire:model="dealStageId" class="mt-1 w-full !pr-8">
-                            @foreach ($dealStages as $stage)
-                                <option value="{{ $stage->id }}">{{ $stage->name }}</option>
-                            @endforeach
-                        </select>
-                        @error('dealStageId') <span class="field-error block">{{ $message }}</span> @enderror
-                    </label>
+                <div class="segmented w-full" role="tablist" aria-label="Historial o pipeline">
+                    <button
+                        type="button"
+                        wire:click="setCrmTab('historial')"
+                        class="segmented-item flex-1 {{ $crmTab === 'historial' ? 'is-active' : '' }}"
+                        role="tab"
+                        aria-selected="{{ $crmTab === 'historial' ? 'true' : 'false' }}"
+                    >Historial</button>
+                    <button
+                        type="button"
+                        wire:click="setCrmTab('pipeline')"
+                        class="segmented-item flex-1 {{ $crmTab === 'pipeline' ? 'is-active' : '' }}"
+                        role="tab"
+                        aria-selected="{{ $crmTab === 'pipeline' ? 'true' : 'false' }}"
+                    >Pipeline</button>
                 </div>
-                <label class="block">
-                    <span class="field-label">Producto <span class="font-normal text-slate-400">· opcional</span></span>
-                    <select wire:model.live="dealOfferingId" class="mt-1 w-full !pr-8">
-                        <option value="">Sin producto</option>
-                        @foreach ($offerings as $offering)
-                            <option value="{{ $offering->id }}">{{ $offering->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('dealOfferingId') <span class="field-error block">{{ $message }}</span> @enderror
-                </label>
-                <label class="block">
-                    <span class="field-label">Valor *</span>
-                    <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">
-                    @error('dealAmount') <span class="field-error block">{{ $message }}</span> @enderror
-                </label>
+
+                @if ($crmTab === 'pipeline')
+                    <label class="block">
+                        <span class="field-label">Título</span>
+                        <input type="text" wire:model="dealTitle" class="mt-1 w-full">
+                        @error('dealTitle') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="field-label">Pipeline</span>
+                            <select wire:model.live="dealPipelineId" class="mt-1 w-full !pr-8">
+                                @foreach ($pipelines as $pipeline)
+                                    <option value="{{ $pipeline->id }}">{{ $pipeline->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('dealPipelineId') <span class="field-error block">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="block">
+                            <span class="field-label">Etapa</span>
+                            <select wire:model="dealStageId" class="mt-1 w-full !pr-8">
+                                @foreach ($dealStages as $stage)
+                                    <option value="{{ $stage->id }}">{{ $stage->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('dealStageId') <span class="field-error block">{{ $message }}</span> @enderror
+                        </label>
+                    </div>
+                    <label class="block">
+                        <span class="field-label">Producto <span class="font-normal text-slate-400">· opcional</span></span>
+                        <select wire:model.live="dealOfferingId" class="mt-1 w-full !pr-8">
+                            <option value="">Sin producto</option>
+                            @foreach ($offerings as $offering)
+                                <option value="{{ $offering->id }}">{{ $offering->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('dealOfferingId') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="field-label">Valor *</span>
+                        <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">
+                        @error('dealAmount') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                @else
+                    <label class="block">
+                        <span class="field-label">Tipo</span>
+                        <select wire:model="activityType" class="mt-1 w-full !pr-8">
+                            <option value="note">Nota</option>
+                            <option value="task">Tarea</option>
+                            <option value="call">Llamada</option>
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="meeting">Reunión</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="field-label">Descripción</span>
+                        <textarea wire:model="activityTitle" rows="3" class="mt-1 w-full" placeholder="Qué pasó o qué hay que hacer"></textarea>
+                        @error('activityTitle') <span class="field-error block">{{ $message }}</span> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="field-label">Fecha <span class="font-normal text-slate-400">· opcional</span></span>
+                        <input type="datetime-local" wire:model="activityDue" class="mt-1 w-full">
+                    </label>
+                @endif
                 <x-slot:footer>
                     <button type="button" wire:click="closeCrmModal" class="btn btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Crear oportunidad</button>
+                    <button type="submit" class="btn btn-primary">{{ $crmTab === 'pipeline' ? 'Crear oportunidad' : 'Guardar en historial' }}</button>
                 </x-slot:footer>
             </x-modal>
         @endteleport

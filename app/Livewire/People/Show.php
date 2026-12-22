@@ -184,6 +184,17 @@ class Show extends Component
         $this->dispatch('toast', message: 'Oportunidad creada en el pipeline.');
     }
 
+    public function deletePerson(): void
+    {
+        abort_unless(auth()->user()?->canEditPerson($this->person), 403);
+
+        $name = $this->person->name;
+        $this->person->deleteWithRelations();
+        session()->flash('status', 'Se eliminó '.$name.'.');
+
+        $this->redirect(route('contactos.index'), navigate: true);
+    }
+
     public function assignOwner(): void
     {
         abort_unless(auth()->user()?->canViewUnassignedLeads(), 403);

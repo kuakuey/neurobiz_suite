@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Person extends Model
 {
@@ -256,6 +257,17 @@ class Person extends Model
     public function identities(): HasMany
     {
         return $this->hasMany(ExternalIdentity::class);
+    }
+
+    public function deleteWithRelations(): void
+    {
+        DB::transaction(function () {
+            $this->whatsappConversations()->get()->each->delete();
+            $this->meetings()->get()->each->delete();
+            $this->activities()->delete();
+            $this->deals()->delete();
+            $this->delete();
+        });
     }
 
     public function openDeal(): ?Deal

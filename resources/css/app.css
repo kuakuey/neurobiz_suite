@@ -272,6 +272,31 @@ body.nav-hidden {
         @apply border-rose-200 text-rose-600 hover:bg-rose-50;
     }
 
+    .switch-bot {
+        @apply relative inline-flex h-8 w-14 shrink-0 items-center rounded-lg border-0 p-0.5 transition;
+    }
+
+    .switch-bot.is-on {
+        @apply bg-violet-600;
+    }
+
+    .switch-bot.is-off {
+        @apply bg-slate-300;
+    }
+
+    .switch-bot-knob {
+        @apply pointer-events-none block h-7 w-7 rounded-lg bg-white shadow;
+        transition: transform 0.15s ease;
+    }
+
+    .switch-bot.is-on .switch-bot-knob {
+        transform: translateX(1.5rem);
+    }
+
+    .switch-bot.is-off .switch-bot-knob {
+        transform: translateX(0);
+    }
+
     /* ---- Campos de formulario -------------------------------------- */
     .field-label {
         @apply block text-xs font-medium text-slate-500;

@@ -1,4 +1,4 @@
-8.7.0
+8.10.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,15 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.10.0 — En la ficha del contacto, debajo de Acciones rápidas, hay un botón rojo para eliminar el contacto con sus chats, historial y oportunidades.
+- 8.9.0 — En WhatsApp se puede borrar un chat o vaciar toda la bandeja. Los contactos se quedan y un mensaje nuevo vuelve a abrir el chat.
+- 8.8.6 — En WhatsApp ya no sale el texto de Enter envía y Shift + Enter.
+- 8.8.5 — Si el bot está activo en un chat de WhatsApp, se oculta el recuadro para escribir.
+- 8.8.4 — El interruptor del bot en WhatsApp queda a la derecha, después de + y Contacto.
+- 8.8.3 — El interruptor del bot mide lo mismo de alto que los botones y la pastilla de adentro también es redondeada igual.
+- 8.8.2 — El interruptor del bot en WhatsApp usa el mismo borde redondeado que los botones.
+- 8.8.1 — En el chat de WhatsApp, la ventana queda debajo del nombre y el teléfono no se muestra.
+- 8.8.0 — En WhatsApp la cabecera queda Ventana, interruptor del bot, + (historial o pipeline) y Contacto.
 - 8.7.0 — En WhatsApp, cada chat muestra el tipo de contacto (Lead, En seguimiento, Prospecto, Cliente) por color, en lugar de la línea.
 - 8.6.1 — Al guardar el contacto, el nombre editado sale en la ficha, en el aviso y en el chat de WhatsApp.
 - 8.6.0 — En cada chat de WhatsApp hay Activar bot: avisa a n8n y, si está activo, el botón se oculta para escribir.

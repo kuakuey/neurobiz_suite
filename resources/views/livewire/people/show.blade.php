@@ -463,6 +463,22 @@
                             Reunión
                         </a>
                     </div>
+                    @if ($canEdit)
+                        <button
+                            type="button"
+                            wire:click="deletePerson"
+                            wire:confirm="¿Eliminar este contacto? Se borran sus chats, su historial y sus oportunidades. No se puede deshacer."
+                            class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-3 text-xs font-medium text-white hover:bg-rose-700"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 11v6M14 11v6"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                            </svg>
+                            Eliminar contacto
+                        </button>
+                    @endif
                 </section>
             </aside>
         </div>

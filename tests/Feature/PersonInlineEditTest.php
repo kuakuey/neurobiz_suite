@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Livewire\People\Index;
 use App\Livewire\People\Show;
 use App\Livewire\Whatsapp\Inbox;
@@ -13,6 +14,7 @@ use App\Models\Pipeline;
 use App\Models\User;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
+use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -269,5 +271,82 @@ class PersonInlineEditTest extends TestCase
         $this->assertSame($offering->id, $deal->offering_id);
         $this->assertSame('manual', $deal->source);
         $this->assertSame('1200.00', (string) $deal->amount);
+    }
+
+    public function test_deleting_a_contact_removes_the_person_chats_and_deals(): void
+    {
+        $this->seedCatalog();
+        $user = User::factory()->create();
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Ana Ruiz']);
+        $account = WhatsappAccount::query()->create([
+            'name' => 'Ventas',
+            'phone_number_id' => '1001',
+            'is_active' => true,
+            'credentials' => [
+                'access_token' => 'token',
+                'app_secret' => 'secret',
+                'verify_token' => 'verify-token',
+            ],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Ana Ruiz',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+        WhatsappMessage::query()->create([
+            'whatsapp_conversation_id' => $conversation->id,
+            'direction' => 'inbound',
+            'type' => 'text',
+            'body' => 'Hola',
+            'status' => 'received',
+            'wa_timestamp' => now(),
+        ]);
+        $pipeline = Pipeline::query()->where('slug', 'neurobusiness-b2b')->firstOrFail();
+        $deal = Deal::query()->create([
+            'person_id' => $person->id,
+            'pipeline_id' => $pipeline->id,
+            'stage_id' => $pipeline->firstStage()->id,
+            'owner_id' => $user->id,
+            'title' => 'Oportunidad · Ana Ruiz',
+            'amount' => 100,
+            'source' => 'whatsapp',
+            'status' => 'open',
+        ]);
+        Activity::query()->create([
+            'person_id' => $person->id,
+            'deal_id' => $deal->id,
+            'user_id' => $user->id,
+            'type' => 'note',
+            'title' => 'Nota de Ana',
+            'is_done' => true,
+            'done_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->assertSee('Eliminar contacto')
+            ->call('deletePerson')
+            ->assertRedirect(route('contactos.index'));
+
+        $this->assertDatabaseMissing('people', ['id' => $person->id]);
+        $this->assertDatabaseMissing('whatsapp_conversations', ['id' => $conversation->id]);
+        $this->assertDatabaseMissing('whatsapp_messages', ['whatsapp_conversation_id' => $conversation->id]);
+        $this->assertDatabaseMissing('deals', ['id' => $deal->id]);
+        $this->assertDatabaseMissing('activities', ['title' => 'Nota de Ana']);
+    }
+
+    public function test_a_teammate_cannot_delete_someone_elses_contact(): void
+    {
+        $owner = User::factory()->create();
+        $teammate = User::factory()->create(['role' => Role::Equipo]);
+        $person = Person::factory()->create(['owner_id' => $owner->id, 'name' => 'Ajeno']);
+
+        $this->actingAs($teammate)
+            ->get(route('contactos.show', $person))
+            ->assertForbidden();
     }
 }

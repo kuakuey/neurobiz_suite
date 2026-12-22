@@ -30,6 +30,8 @@ class Inbox extends Component
 
     public ?string $crmModal = null;
 
+    public string $crmTab = 'historial';
+
     public string $activityTitle = '';
 
     public string $activityType = 'note';
@@ -87,6 +89,56 @@ class Inbox extends Component
         $this->draft = '';
     }
 
+    public function deleteConversation(): void
+    {
+        $conversation = $this->selectedConversation();
+        if (! $conversation || $conversation->isDemo()) {
+            return;
+        }
+
+        abort_unless($this->canReply($conversation), 403);
+
+        $conversation->delete();
+        $this->selected = null;
+        $this->draft = '';
+        $this->dispatch('toast', message: 'Chat borrado.');
+    }
+
+    public function deleteAllConversations(): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return;
+        }
+
+        $deleted = 0;
+        WhatsappConversation::query()
+            ->with('person')
+            ->visibleTo($user)
+            ->where(function ($query) {
+                $query->where('wa_id', '!=', WhatsappDemo::WA_ID)
+                    ->orWhereNotNull('whatsapp_account_id');
+            })
+            ->orderBy('id')
+            ->get()
+            ->each(function (WhatsappConversation $conversation) use (&$deleted) {
+                if (! $this->canReply($conversation)) {
+                    return;
+                }
+
+                $conversation->delete();
+                $deleted++;
+            });
+
+        if ($deleted === 0) {
+            return;
+        }
+
+        $this->selected = null;
+        $this->draft = '';
+        $this->dispatch('toast', message: $deleted === 1 ? 'Chat borrado.' : 'Se borraron '.$deleted.' chats.');
+    }
+
     public function toggleBot(WhatsappAutomation $automation): void
     {
         $conversation = $this->selectedConversation();
@@ -111,6 +163,10 @@ class Inbox extends Component
         }
 
         abort_unless($this->canReply($conversation), 403);
+
+        if ($conversation->bot_active) {
+            return;
+        }
 
         $this->draft = trim($this->draft);
         $this->validate([
@@ -152,7 +208,35 @@ class Inbox extends Component
         $this->dispatch('toast', message: 'Contacto guardado.');
     }
 
+    public function openPlusModal(): void
+    {
+        $this->openCrmModal('historial');
+    }
+
     public function openActivityModal(): void
+    {
+        $this->openCrmModal('historial');
+    }
+
+    public function openDealModal(): void
+    {
+        $this->openCrmModal('pipeline');
+    }
+
+    public function setCrmTab(string $tab): void
+    {
+        $this->crmTab = $tab === 'pipeline' ? 'pipeline' : 'historial';
+        $this->resetErrorBag();
+    }
+
+    public function closeCrmModal(): void
+    {
+        $this->crmModal = null;
+        $this->crmTab = 'historial';
+        $this->resetErrorBag();
+    }
+
+    private function openCrmModal(string $tab): void
     {
         $conversation = $this->crmConversation();
         if (! $conversation) {
@@ -165,24 +249,14 @@ class Inbox extends Component
             ? \Illuminate\Support\Str::limit($preview, 120)
             : 'Seguimiento por WhatsApp';
         $this->activityDue = null;
-        $this->crmModal = 'activity';
-        $this->resetErrorBag();
-    }
-
-    public function openDealModal(): void
-    {
-        $conversation = $this->crmConversation();
-        if (! $conversation) {
-            return;
-        }
-
         $this->dealTitle = 'Oportunidad · '.$conversation->displayName();
         $this->dealAmount = null;
         $this->dealOfferingId = null;
         $this->dealPipelineId = Pipeline::query()->where('is_default', true)->value('id')
             ?? Pipeline::query()->value('id');
         $this->updatedDealPipelineId($this->dealPipelineId);
-        $this->crmModal = 'deal';
+        $this->crmTab = $tab === 'pipeline' ? 'pipeline' : 'historial';
+        $this->crmModal = 'plus';
         $this->resetErrorBag();
     }
 
@@ -198,12 +272,6 @@ class Inbox extends Component
         if ($offering && ($this->dealAmount === null || $this->dealAmount === '')) {
             $this->dealAmount = $offering->default_amount !== null ? (string) $offering->default_amount : null;
         }
-    }
-
-    public function closeCrmModal(): void
-    {
-        $this->crmModal = null;
-        $this->resetErrorBag();
     }
 
     public function saveActivity(): void
@@ -330,7 +398,8 @@ class Inbox extends Component
             ? $selectedConversation->messages()->with('sender')->latest('id')->limit(200)->get()->sortBy('id')->values()
             : collect();
 
-        $pipelines = $this->crmModal === 'deal'
+        $crmOpen = $this->crmModal === 'plus';
+        $pipelines = $crmOpen
             ? Pipeline::query()->with('stages')->orderBy('id')->get()
             : collect();
 
@@ -343,9 +412,10 @@ class Inbox extends Component
             'canReply' => $selectedConversation ? $this->canReply($selectedConversation) : false,
             'canSaveContact' => (bool) $user?->canEditAnyCrm(),
             'canUseCrmActions' => $selectedConversation ? $this->canUseCrmActions($selectedConversation) : false,
+            'canClearInbox' => $conversations->contains(fn (WhatsappConversation $conversation) => ! $conversation->isDemo() && $this->canReply($conversation)),
             'pipelines' => $pipelines,
             'dealStages' => $pipelines->firstWhere('id', $this->dealPipelineId)?->stages ?? collect(),
-            'offerings' => $this->crmModal === 'deal'
+            'offerings' => $crmOpen
                 ? Offering::query()->orderBy('name')->get(['id', 'name'])
                 : collect(),
         ]);

@@ -190,13 +190,11 @@ class WhatsappCloudTest extends TestCase
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
             ->assertSee('Agregar a contactos')
-            ->assertDontSee('Ver contacto')
-            ->assertDontSee('Agregar al historial')
-            ->assertDontSee('Crear en pipeline')
+            ->assertDontSeeHtml('wire:click="openPlusModal"')
+            ->assertDontSee('Contacto')
             ->call('saveAsContact')
-            ->assertSee('Ver contacto')
-            ->assertSee('Agregar al historial')
-            ->assertSee('Crear en pipeline')
+            ->assertSee('Contacto')
+            ->assertSeeHtml('wire:click="openPlusModal"')
             ->assertDontSee('Agregar a contactos')
             ->assertDispatched('person-saved')
             ->assertNoRedirect();
@@ -225,11 +223,13 @@ class WhatsappCloudTest extends TestCase
         Livewire::actingAs($user)
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
-            ->assertSee('Agregar al historial')
-            ->assertSee('Crear en pipeline')
-            ->call('openActivityModal')
-            ->assertSet('crmModal', 'activity')
-            ->assertSee('Agregar al historial')
+            ->assertSeeHtml('wire:click="openPlusModal"')
+            ->call('openPlusModal')
+            ->assertSet('crmModal', 'plus')
+            ->assertSet('crmTab', 'historial')
+            ->assertSee('Historial')
+            ->assertSee('Pipeline')
+            ->assertSee('Guardar en historial')
             ->set('activityTitle', 'Seguimiento por WhatsApp')
             ->set('activityType', 'whatsapp')
             ->call('saveActivity')
@@ -265,9 +265,11 @@ class WhatsappCloudTest extends TestCase
         Livewire::actingAs($user)
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
-            ->call('openDealModal')
-            ->assertSet('crmModal', 'deal')
-            ->assertSee('Crear en pipeline')
+            ->call('openPlusModal')
+            ->call('setCrmTab', 'pipeline')
+            ->assertSet('crmModal', 'plus')
+            ->assertSet('crmTab', 'pipeline')
+            ->assertSee('Crear oportunidad')
             ->set('dealTitle', 'Oportunidad · Lead Pipeline')
             ->set('dealAmount', '1500')
             ->set('dealPipelineId', $pipeline->id)
@@ -300,6 +302,8 @@ class WhatsappCloudTest extends TestCase
         Livewire::actingAs($user)
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
+            ->call('openPlusModal')
+            ->assertSet('crmModal', null)
             ->call('openActivityModal')
             ->assertSet('crmModal', null)
             ->call('openDealModal')
@@ -314,8 +318,8 @@ class WhatsappCloudTest extends TestCase
         $account = $this->account();
         $teammate = User::factory()->create(['role' => Role::Equipo]);
         $other = User::factory()->create();
-        $own = Person::factory()->create(['owner_id' => $teammate->id]);
-        $foreign = Person::factory()->create(['owner_id' => $other->id]);
+        $own = Person::factory()->create(['owner_id' => $teammate->id, 'name' => 'Propio']);
+        $foreign = Person::factory()->create(['owner_id' => $other->id, 'name' => 'Ajeno']);
 
         $visible = WhatsappConversation::query()->create([
             'whatsapp_account_id' => $account->id,
@@ -720,14 +724,20 @@ class WhatsappCloudTest extends TestCase
             ->call('selectConversation', $conversation->id)
             ->assertSee('Activar bot')
             ->assertDontSee('Bot activo')
+            ->assertSee('Escribe un mensaje')
             ->call('toggleBot')
             ->assertSee('Bot activo')
-            ->assertDontSee('Activar bot');
+            ->assertDontSee('Activar bot')
+            ->assertDontSee('Escribe un mensaje')
+            ->assertSee('El bot está atendiendo este chat.');
 
         $this->assertTrue($conversation->fresh()->bot_active);
         $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.activated')->count());
 
-        $inbox->call('toggleBot')->assertSee('Activar bot')->assertDontSee('Bot activo');
+        $inbox->call('toggleBot')
+            ->assertSee('Activar bot')
+            ->assertDontSee('Bot activo')
+            ->assertSee('Escribe un mensaje');
         $this->assertFalse($conversation->fresh()->bot_active);
         $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.deactivated')->count());
 
@@ -838,6 +848,125 @@ class WhatsappCloudTest extends TestCase
             ->assertOk()
             ->assertDontSee('Cliente demo')
             ->assertDontSee('Hola, vi su página y quiero información del plan.');
+    }
+
+    public function test_a_chat_can_be_deleted_without_removing_the_contact(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Lead borrar']);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Lead borrar',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+        WhatsappMessage::query()->create([
+            'whatsapp_conversation_id' => $conversation->id,
+            'direction' => 'inbound',
+            'type' => 'text',
+            'body' => 'Hola',
+            'status' => 'received',
+            'wa_timestamp' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Borrar chat')
+            ->assertSee('Vaciar chats')
+            ->call('deleteConversation')
+            ->assertSet('selected', null)
+            ->assertDontSee('Lead borrar')
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseMissing('whatsapp_conversations', ['id' => $conversation->id]);
+        $this->assertSame(0, WhatsappMessage::query()->count());
+        $this->assertDatabaseHas('people', ['id' => $person->id, 'name' => 'Lead borrar']);
+    }
+
+    public function test_all_chats_can_be_cleared_and_a_new_message_opens_one_again(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        foreach (['Ana', 'Bruno'] as $index => $name) {
+            $conversation = WhatsappConversation::query()->create([
+                'whatsapp_account_id' => $account->id,
+                'wa_id' => '59311111111'.$index,
+                'phone_e164' => '+59311111111'.$index,
+                'name' => $name,
+                'last_inbound_at' => now(),
+                'last_message_at' => now(),
+            ]);
+            WhatsappMessage::query()->create([
+                'whatsapp_conversation_id' => $conversation->id,
+                'direction' => 'inbound',
+                'type' => 'text',
+                'body' => 'Hola '.$name,
+                'status' => 'received',
+                'wa_timestamp' => now(),
+            ]);
+        }
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->assertSee('Ana')
+            ->assertSee('Bruno')
+            ->call('deleteAllConversations')
+            ->assertDontSee('Ana')
+            ->assertDontSee('Bruno')
+            ->assertDontSee('Vaciar chats')
+            ->assertDispatched('toast');
+
+        $this->assertSame(0, WhatsappConversation::query()->count());
+        $this->assertSame(0, WhatsappMessage::query()->count());
+
+        $this->postWebhook($this->textPayload('wamid.AFTER-CLEAR', 'Volví'))->assertOk();
+
+        $this->assertSame(1, WhatsappConversation::query()->count());
+        $this->assertDatabaseHas('whatsapp_messages', ['body' => 'Volví']);
+    }
+
+    public function test_a_teammate_clearing_chats_does_not_delete_someone_elses(): void
+    {
+        $account = $this->account();
+        $teammate = User::factory()->create(['role' => Role::Equipo]);
+        $other = User::factory()->create();
+        $own = Person::factory()->create(['owner_id' => $teammate->id, 'name' => 'Propio']);
+        $foreign = Person::factory()->create(['owner_id' => $other->id, 'name' => 'Ajeno']);
+
+        $visible = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $own->id,
+            'wa_id' => '593111111111',
+            'name' => 'Propio',
+            'last_message_at' => now(),
+            'last_inbound_at' => now(),
+        ]);
+        $hidden = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $foreign->id,
+            'wa_id' => '593222222222',
+            'name' => 'Ajeno',
+            'last_message_at' => now(),
+            'last_inbound_at' => now(),
+        ]);
+
+        Livewire::actingAs($teammate)
+            ->test(Inbox::class)
+            ->assertSee('Propio')
+            ->assertDontSee('Ajeno')
+            ->call('selectConversation', $hidden->id)
+            ->assertSet('selected', null)
+            ->call('deleteConversation')
+            ->call('deleteAllConversations')
+            ->assertDontSee('Propio');
+
+        $this->assertDatabaseMissing('whatsapp_conversations', ['id' => $visible->id]);
+        $this->assertDatabaseHas('whatsapp_conversations', ['id' => $hidden->id]);
     }
 
     private function account(
