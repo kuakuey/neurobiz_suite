@@ -21,7 +21,7 @@ class EventDispatcher
             'attempts' => 0,
         ]);
 
-        DispatchOutboundEventJob::dispatch($event);
+        DispatchOutboundEventJob::dispatchAfterResponse($event);
 
         return $event;
     }

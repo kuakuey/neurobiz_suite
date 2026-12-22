@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Livewire\Settings\Integrations;
+use App\Models\Integration;
+use App\Models\OutboundEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -60,5 +63,46 @@ class AuthenticatedPagesTest extends TestCase
             ->assertSet('showN8nHelp', true)
             ->call('closeN8nHelp')
             ->assertSet('showN8nHelp', false);
+    }
+
+    public function test_webhook_live_feed_sends_pending_events_and_retries_only_failures(): void
+    {
+        $user = User::factory()->create(['role' => \App\Enums\Role::Admin]);
+        OutboundEvent::query()->create([
+            'event_id' => 'evt-pending',
+            'type' => 'person.created',
+            'destination' => 'n8n',
+            'payload' => ['name' => 'Ana'],
+            'status' => 'pending',
+            'attempts' => 0,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Integrations::class)
+            ->assertSee('Error')
+            ->assertSee('Reintentar')
+            ->assertDontSee('En cola')
+            ->assertSee('Integración n8n inactiva o no configurada');
+
+        $this->assertSame('failed', OutboundEvent::query()->where('event_id', 'evt-pending')->value('status'));
+
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'secret'],
+        ]);
+        Http::fake(['https://n8n.test/hook' => Http::response('ok')]);
+
+        Livewire::actingAs($user)
+            ->test(Integrations::class)
+            ->call('retry', (int) OutboundEvent::query()->where('event_id', 'evt-pending')->value('id'))
+            ->assertSee('Llegó a n8n')
+            ->assertDontSee('Reintentar')
+            ->assertDontSee('En cola');
+
+        $this->assertSame('sent', OutboundEvent::query()->where('event_id', 'evt-pending')->value('status'));
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook');
     }
 }

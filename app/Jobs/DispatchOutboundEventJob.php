@@ -68,12 +68,11 @@ class DispatchOutboundEventJob implements ShouldQueue
         }
 
         try {
-            $response = Http::timeout(20)
+            $response = Http::timeout(6)
+                ->connectTimeout(2)
                 ->withHeaders($headers)
                 ->withBody($json, 'application/json')
                 ->post($url);
-
-            $this->event->attempts++;
 
             if ($response->successful()) {
                 $this->event->markSent();
@@ -84,7 +83,6 @@ class DispatchOutboundEventJob implements ShouldQueue
             $this->event->markFailed('HTTP '.$response->status().': '.$response->body());
         } catch (\Throwable $e) {
             $this->event->markFailed($e->getMessage());
-            throw $e;
         }
     }
 }

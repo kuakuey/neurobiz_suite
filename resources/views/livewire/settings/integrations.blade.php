@@ -146,7 +146,7 @@
                     @foreach ($outbound as $event)
                         <li class="flex items-center justify-between rounded-lg bg-slate-50 p-2">
                             <span>{{ $event->type }} · {{ $event->status }}</span>
-                            @if($event->status !== 'sent')
+                            @if($event->status === 'failed')
                                 <button wire:click="retry({{ $event->id }})" class="text-teal-700">Reintentar</button>
                             @endif
                         </li>

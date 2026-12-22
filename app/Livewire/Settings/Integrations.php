@@ -93,15 +93,20 @@ class Integrations extends Component
     {
         $event = OutboundEvent::query()->findOrFail($id);
         $event->status = 'pending';
+        $event->last_error = null;
         $event->save();
-        DispatchOutboundEventJob::dispatch($event);
-        session()->flash('status', 'Evento reenviado a la cola.');
+        DispatchOutboundEventJob::dispatchSync($event);
+        session()->flash('status', $event->fresh()?->status === 'sent' ? 'Enviado.' : 'No se pudo enviar.');
     }
 
     public function render()
     {
         $whatsappReplyUrl = url('/webhooks/whatsapp/bot');
         $apiBase = url('/api/v1');
+
+        if ($this->tab === 'n8n') {
+            $this->flushPendingOutbound();
+        }
 
         $inbound = InboundWebhookLog::query()->latest()->limit(40)->get();
         $outbound = OutboundEvent::query()->latest()->limit(40)->get();
@@ -115,6 +120,19 @@ class Integrations extends Component
             'apiBase' => $apiBase,
             'n8nWorkflowJson' => $this->n8nWorkflowJson($whatsappReplyUrl, $apiBase),
         ]);
+    }
+
+    private function flushPendingOutbound(): void
+    {
+        $integration = Integration::active('n8n');
+        $url = $integration?->credential('webhook_url') ?: $integration?->base_url;
+
+        OutboundEvent::query()
+            ->where('status', 'pending')
+            ->orderBy('id')
+            ->limit($url ? 3 : 80)
+            ->get()
+            ->each(fn (OutboundEvent $event) => DispatchOutboundEventJob::dispatchSync($event));
     }
 
     /**
@@ -143,7 +161,7 @@ class Integrations extends Component
                 'tone' => $tone,
                 'label' => $label,
                 'detail' => (string) ($event->last_error ?? ''),
-                'retryId' => $event->status === 'sent' ? null : $event->id,
+                'retryId' => $event->status === 'failed' ? $event->id : null,
             ];
         })->concat($inbound->map(function (InboundWebhookLog $log) {
             $ok = $log->processed && $log->signature_ok !== false;

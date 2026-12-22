@@ -45,7 +45,7 @@ class WhatsappAutomation
             'attempts' => 0,
         ]);
 
-        DispatchOutboundEventJob::dispatch($event);
+        DispatchOutboundEventJob::dispatchAfterResponse($event);
     }
 
     private function canDeliver(): bool

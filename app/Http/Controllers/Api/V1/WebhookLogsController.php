@@ -16,7 +16,7 @@ class WebhookLogsController extends Controller
         $event->last_error = null;
         $event->save();
 
-        DispatchOutboundEventJob::dispatch($event);
+        DispatchOutboundEventJob::dispatchSync($event);
 
         return response()->json(['ok' => true, 'event_id' => $event->event_id]);
     }

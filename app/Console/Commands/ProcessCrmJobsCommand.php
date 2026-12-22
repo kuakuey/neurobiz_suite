@@ -22,7 +22,7 @@ class ProcessCrmJobsCommand extends Command
             ->orderBy('id')
             ->limit(50)
             ->get()
-            ->each(fn (OutboundEvent $event) => DispatchOutboundEventJob::dispatch($event));
+            ->each(fn (OutboundEvent $event) => DispatchOutboundEventJob::dispatchSync($event));
 
         return self::SUCCESS;
     }
