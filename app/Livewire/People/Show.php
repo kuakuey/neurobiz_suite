@@ -153,12 +153,15 @@ class Show extends Component
 
         $data = $this->validate([
             'dealTitle' => ['required', 'string', 'max:255'],
-            'dealAmount' => ['nullable', 'numeric'],
+            'dealAmount' => ['required', 'numeric', 'min:0'],
             'dealOfferingId' => ['nullable', 'integer', 'exists:offerings,id'],
             'dealPipelineId' => ['required', 'integer', 'exists:pipelines,id'],
             'dealStageId' => ['required', 'integer', 'exists:stages,id'],
         ], [
             'dealTitle.required' => 'Escribe el título de la oportunidad.',
+            'dealAmount.required' => 'Escribe el valor de la oportunidad.',
+            'dealAmount.numeric' => 'El valor debe ser un número.',
+            'dealAmount.min' => 'El valor no puede ser negativo.',
             'dealPipelineId.required' => 'Elige un pipeline.',
             'dealStageId.required' => 'Elige una etapa.',
         ]);

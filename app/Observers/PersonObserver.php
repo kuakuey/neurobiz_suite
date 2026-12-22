@@ -3,14 +3,12 @@
 namespace App\Observers;
 
 use App\Models\Person;
-use App\Services\DealService;
 use App\Services\EventDispatcher;
 
 class PersonObserver
 {
     public function __construct(
         private EventDispatcher $dispatcher,
-        private DealService $deals,
     ) {
     }
 
@@ -19,7 +17,6 @@ class PersonObserver
     public function created(Person $person): void
     {
         $this->dispatcher->dispatch('person.created', $this->payload($person));
-        $this->deals->ensureLeadDeal($person);
     }
 
     public function updated(Person $person): void

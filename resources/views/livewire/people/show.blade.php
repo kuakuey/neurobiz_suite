@@ -548,7 +548,7 @@
                     @error('dealOfferingId') <span class="field-error block">{{ $message }}</span> @enderror
                 </label>
                 <label class="block">
-                    <span class="field-label">Monto <span class="font-normal text-slate-400">· opcional</span></span>
+                    <span class="field-label">Valor *</span>
                     <input type="number" step="0.01" wire:model="dealAmount" class="mt-1 w-full" placeholder="0.00">
                     @error('dealAmount') <span class="field-error block">{{ $message }}</span> @enderror
                 </label>

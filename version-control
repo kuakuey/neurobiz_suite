@@ -1,4 +1,4 @@
-6.0.0
+7.1.3
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,11 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 7.1.3 — En el pipeline la sombra de las tarjetas ya no se corta dentro de las columnas.
+- 7.1.2 — En el pipeline las tarjetas ya no se salen de su columna y el tablero queda alineado con el resto de la página, en cualquier tamaño de pantalla.
+- 7.1.1 — En el pipeline se ocultan las barras de desplazamiento interno de las columnas y de la lista.
+- 7.1.0 — En el pipeline cada columna muestra todas sus oportunidades y se desplaza en vertical, sin botones de Ver más ni Ver menos.
+- 7.0.0 — Un contacto ya no entra solo al pipeline: entra cuando el encargado le agrega una oportunidad con su valor. El administrador puede eliminar oportunidades desde el pipeline.
 - 6.0.0 — En WhatsApp, los botones de agregar al historial y crear en pipeline solo salen cuando el chat ya está guardado como contacto.
 - 5.0.0 — Se quita la pestaña Leads sin asignar de Contactos.
 - 4.3.0 — Cada contacto tiene un tipo que sale en su tarjeta: empieza como Lead y avanza a En seguimiento, Prospecto y Cliente según el pipeline. Las pestañas de Contactos siguen ese orden.

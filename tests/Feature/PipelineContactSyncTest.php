@@ -8,8 +8,10 @@ use App\Livewire\People\Index as PeopleIndex;
 use App\Livewire\People\Show as PersonShow;
 use App\Models\Activity;
 use App\Models\Deal;
+use App\Enums\Role;
 use App\Models\Offering;
 use App\Models\Person;
+use App\Models\Pipeline;
 use App\Models\User;
 use App\Services\DealService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,7 +28,7 @@ class PipelineContactSyncTest extends TestCase
         $this->seedCatalog();
     }
 
-    public function test_creating_a_contact_opens_a_lead_in_the_pipeline(): void
+    public function test_creating_a_contact_does_not_open_a_deal_in_the_pipeline(): void
     {
         $user = User::factory()->create();
         $person = Person::factory()->create([
@@ -34,19 +36,64 @@ class PipelineContactSyncTest extends TestCase
             'name' => 'Lead Nuevo',
         ]);
 
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
-        $this->assertSame('Lead Nuevo', $deal->title);
-        $this->assertSame('open', $deal->status);
-        $this->assertSame($user->id, $deal->owner_id);
-        $this->assertTrue($deal->stage?->isEntry());
-        $this->assertSame('Lead', $person->fresh()->load('deals.stage')->crmStatusLabel());
+        $this->assertFalse(Deal::query()->where('person_id', $person->id)->exists());
+        $this->assertSame('Lead', $person->fresh()->crmStatusLabel());
+
+        Livewire::actingAs($user)
+            ->test(Kanban::class)
+            ->assertDontSee('Lead Nuevo');
+
+        $this->assertFalse(Deal::query()->where('person_id', $person->id)->exists());
+    }
+
+    public function test_adding_a_deal_from_the_contact_needs_a_value(): void
+    {
+        $user = User::factory()->create();
+        $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Con Valor']);
+        $pipeline = Pipeline::query()->where('slug', 'neurobusiness-b2b')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(PersonShow::class, ['person' => $person])
+            ->call('openDealModal')
+            ->set('dealTitle', 'Oportunidad · Con Valor')
+            ->set('dealPipelineId', $pipeline->id)
+            ->set('dealStageId', $pipeline->firstStage()->id)
+            ->call('saveDeal')
+            ->assertHasErrors(['dealAmount' => 'required']);
+
+        $this->assertFalse(Deal::query()->where('person_id', $person->id)->exists());
+    }
+
+    public function test_only_admin_can_delete_a_deal_from_the_pipeline(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $colaborador = User::factory()->create(['role' => Role::Colaborador]);
+        $person = Person::factory()->create(['owner_id' => $colaborador->id, 'name' => 'Para Borrar']);
+        $deal = $this->leadDeal($person);
+
+        Livewire::actingAs($colaborador)
+            ->test(Kanban::class)
+            ->assertDontSee('Eliminar oportunidad')
+            ->call('delete', $deal->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('deals', ['id' => $deal->id]);
+
+        Livewire::actingAs($admin)
+            ->test(Kanban::class)
+            ->assertSee('Eliminar oportunidad')
+            ->call('delete', $deal->id)
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseMissing('deals', ['id' => $deal->id]);
+        $this->assertDatabaseHas('people', ['id' => $person->id]);
     }
 
     public function test_winning_a_deal_turns_the_contact_into_a_client(): void
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Cliente Nuevo']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
 
         app(DealService::class)->changeStage($deal, 'ganado');
 
@@ -59,7 +106,7 @@ class PipelineContactSyncTest extends TestCase
         $owner = User::factory()->create();
         $other = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $owner->id, 'name' => 'Sync Owner']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
 
         $person->update(['owner_id' => $other->id]);
         $this->assertSame($other->id, $deal->fresh()->owner_id);
@@ -72,7 +119,7 @@ class PipelineContactSyncTest extends TestCase
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Arrastre Lead']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
         $calificado = $deal->pipeline->stages()->where('slug', 'calificado')->firstOrFail();
 
         Livewire::actingAs($user)
@@ -100,6 +147,7 @@ class PipelineContactSyncTest extends TestCase
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Ficha Pipeline']);
+        $this->leadDeal($person);
         $url = route('contactos.show', ['person' => $person, 'tab' => 'pipeline']);
 
         Livewire::actingAs($user)
@@ -180,7 +228,7 @@ class PipelineContactSyncTest extends TestCase
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Oportunidad perdida']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
         app(DealService::class)->changeStage($deal, 'perdido');
 
         Livewire::actingAs($user)
@@ -196,8 +244,8 @@ class PipelineContactSyncTest extends TestCase
         $lead = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Solo Lead']);
         $follow = Person::factory()->create(['owner_id' => $user->id, 'name' => 'En Diagnóstico']);
         $prospect = Person::factory()->create(['owner_id' => $user->id, 'name' => 'En Calificado']);
-        app(DealService::class)->changeStage(Deal::query()->where('person_id', $follow->id)->firstOrFail(), 'diagnostico-gratuito');
-        app(DealService::class)->changeStage(Deal::query()->where('person_id', $prospect->id)->firstOrFail(), 'calificado');
+        app(DealService::class)->changeStage($this->leadDeal($follow), 'diagnostico-gratuito');
+        app(DealService::class)->changeStage($this->leadDeal($prospect), 'calificado');
 
         $this->assertSame('lead', $lead->fresh()->contactType());
 
@@ -220,7 +268,7 @@ class PipelineContactSyncTest extends TestCase
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Avanza Tipo']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
         $service = app(DealService::class);
 
         $this->assertSame('Lead', $person->fresh()->contactTypeLabel());
@@ -242,10 +290,20 @@ class PipelineContactSyncTest extends TestCase
     {
         $user = User::factory()->create();
         $person = Person::factory()->create(['owner_id' => $user->id, 'name' => 'Nombre Viejo']);
-        $deal = Deal::query()->where('person_id', $person->id)->firstOrFail();
+        $deal = $this->leadDeal($person);
 
         $person->update(['name' => 'Nombre Nuevo']);
 
         $this->assertSame('Nombre Nuevo', $deal->fresh()->title);
+    }
+
+    private function leadDeal(Person $person): Deal
+    {
+        return app(DealService::class)->create([
+            'person_id' => $person->id,
+            'pipeline_id' => Pipeline::query()->where('slug', 'neurobusiness-b2b')->value('id'),
+            'owner_id' => $person->owner_id,
+            'title' => $person->name,
+        ]);
     }
 }

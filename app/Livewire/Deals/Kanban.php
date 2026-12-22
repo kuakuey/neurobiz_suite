@@ -3,7 +3,6 @@
 namespace App\Livewire\Deals;
 
 use App\Models\Deal;
-use App\Models\Person;
 use App\Models\Pipeline;
 use App\Models\User;
 use App\Services\DealService;
@@ -28,17 +27,21 @@ class Kanban extends Component
 
     public string $hasta = '';
 
-    /** @var list<int> */
-    public array $expanded = [];
-
-    public function mount(DealService $deals): void
+    public function mount(): void
     {
         $this->pipelineId ??= Pipeline::query()->where('is_default', true)->value('id')
             ?? Pipeline::query()->value('id');
+    }
 
-        $missing = Person::query()->whereDoesntHave('deals');
-        auth()->user()?->limitToOwnedCrm($missing);
-        $missing->limit(100)->get()->each(fn (Person $person) => $deals->ensureLeadDeal($person));
+    public function delete(int $dealId): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $deal = Deal::query()->findOrFail($dealId);
+        $deal->delete();
+
+        $this->dispatch('deal-saved', id: $dealId);
+        $this->dispatch('toast', message: 'Oportunidad eliminada.');
     }
 
     public function setVista(string $vista): void
@@ -49,17 +52,6 @@ class Kanban extends Component
     public function clearFilters(): void
     {
         $this->reset('responsable', 'desde', 'hasta');
-    }
-
-    public function toggleStage(int $stageId): void
-    {
-        if (in_array($stageId, $this->expanded, true)) {
-            $this->expanded = array_values(array_filter($this->expanded, fn (int $id) => $id !== $stageId));
-
-            return;
-        }
-
-        $this->expanded[] = $stageId;
     }
 
     public function move(int $dealId, int $stageId, DealService $deals): void
@@ -110,6 +102,7 @@ class Kanban extends Component
                 'perdidas' => $all->where('status', 'lost')->count(),
                 'valor' => (float) $all->sum('amount'),
             ],
+            'canDelete' => (bool) auth()->user()?->isAdmin(),
             'owners' => User::query()
                 ->whereIn('id', Deal::query()->select('owner_id')->whereNotNull('owner_id'))
                 ->orderBy('name')

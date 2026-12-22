@@ -15,7 +15,7 @@
 @endphp
 
 <div
-    class="app-fill-md flex flex-col gap-3 overflow-hidden"
+    class="app-fill-md no-scrollbar flex flex-col gap-3 overflow-y-auto max-md:pb-[calc(var(--nav-h)+var(--safe-b))]"
     wire:poll.60s.visible
     x-data="window.neurobizPipelineBoard()"
     x-on:livewire:navigated.window="$wire.$refresh()"
@@ -102,7 +102,7 @@
     </div>
 
     @if ($pipeline && $vista === 'lista')
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto rounded-2xl md:min-h-[22rem]">
             <div class="overflow-hidden rounded-2xl border border-white/80 bg-white shadow-sm">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
@@ -135,7 +135,12 @@
                                     <td class="px-4 py-3 text-xs text-slate-500">{{ $stage->name }}</td>
                                     <td class="px-4 py-3 font-medium text-navy">{{ $deal->amount ? '$'.number_format((float) $deal->amount, 0) : '—' }}</td>
                                     <td class="px-4 py-3 text-right">
-                                        <a href="{{ $fichaPipeline }}" class="text-xs font-medium text-violet-700 hover:underline" wire:navigate>Ver</a>
+                                        <div class="flex items-center justify-end gap-3">
+                                            <a href="{{ $fichaPipeline }}" class="text-xs font-medium text-violet-700 hover:underline" wire:navigate>Ver</a>
+                                            @if ($canDelete)
+                                                <button type="button" wire:click="delete({{ $deal->id }})" wire:confirm="¿Eliminar esta oportunidad del pipeline?" class="text-xs font-medium text-rose-600 hover:underline">Eliminar</button>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -150,20 +155,17 @@
         </div>
     @elseif ($pipeline)
         <div
-            class="no-scrollbar -mx-4 flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:snap-none lg:px-0"
+            class="no-scrollbar flex h-[70dvh] shrink-0 snap-x snap-mandatory gap-3 overflow-x-auto rounded-2xl md:h-auto md:min-h-[22rem] md:flex-1 lg:snap-none"
             x-ref="board"
         >
             @foreach ($pipeline->stages as $stage)
                 @php
                     $tone = $stageTone($stage);
                     $column = collect($deals[$stage->id] ?? []);
-                    $limit = in_array($stage->id, $expanded, true) ? $column->count() : 4;
-                    $visible = $column->take($limit);
-                    $hidden = max(0, $column->count() - $visible->count());
                 @endphp
                 <div
                     data-stage="{{ $stage->id }}"
-                    class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl border p-3 sm:w-72 {{ $tone['box'] }}"
+                    class="flex min-h-0 w-[82vw] max-w-72 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border p-3 sm:w-72 {{ $tone['box'] }}"
                     x-bind:class="overStage === {{ (int) $stage->id }} ? 'ring-2 ring-violet-400 ring-inset' : ''"
                 >
                     <div class="mb-3 flex items-center justify-between gap-2">
@@ -176,8 +178,9 @@
                             <p class="shrink-0 text-xs font-medium text-slate-500">${{ number_format((float) $column->sum('amount'), 0) }}</p>
                         @endif
                     </div>
-                    <div data-stage-list class="min-h-[7rem] flex-1 space-y-2 overflow-y-auto">
-                        @foreach ($visible as $deal)
+                    {{-- El margen negativo con relleno deja sitio a la sombra de las tarjetas dentro del área con scroll. --}}
+                    <div data-stage-list class="no-scrollbar -mx-3 -mb-3 -mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 pb-3 pt-2">
+                        @foreach ($column as $deal)
                             @php
                                 $company = $deal->person?->organizations?->first()?->name
                                     ?: $deal->person?->name;
@@ -196,7 +199,22 @@
                                             <p class="truncate text-[11px] text-slate-400">{{ $company }}</p>
                                         @endif
                                     </div>
-                                    <span class="shrink-0 text-[10px] text-slate-400">{{ $deal->updated_at?->locale('es')->diffForHumans(short: true) }}</span>
+                                    <div class="flex shrink-0 items-center gap-1">
+                                        <span class="text-[10px] text-slate-400">{{ $deal->updated_at?->locale('es')->diffForHumans(short: true) }}</span>
+                                        @if ($canDelete)
+                                            <button type="button" wire:click="delete({{ $deal->id }})" wire:confirm="¿Eliminar esta oportunidad del pipeline?"
+                                                    x-on:pointerdown.stop
+                                                    class="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600"
+                                                    title="Eliminar" aria-label="Eliminar oportunidad">
+                                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                    <path stroke-linecap="round" d="M4 7h16"/>
+                                                    <path stroke-linecap="round" d="M10 11v6M14 11v6"/>
+                                                    <path stroke-linecap="round" d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
+                                                    <path stroke-linecap="round" d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                                                </svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="mt-2 flex items-center gap-2">
                                     @if ($deal->person)
@@ -217,17 +235,8 @@
                                 </select>
                             </article>
                         @endforeach
-                        <p data-empty class="px-1 py-6 text-center text-xs text-slate-400 {{ $visible->isNotEmpty() ? 'hidden' : '' }}">Sin oportunidades.</p>
+                        <p data-empty class="px-1 py-6 text-center text-xs text-slate-400 {{ $column->isNotEmpty() ? 'hidden' : '' }}">Sin oportunidades.</p>
                     </div>
-                    @if ($hidden > 0)
-                        <button type="button" wire:click="toggleStage({{ $stage->id }})" class="mt-2 w-full text-center text-[11px] font-medium text-violet-700 hover:underline">
-                            Ver más ({{ $hidden }})
-                        </button>
-                    @elseif (in_array($stage->id, $expanded, true) && $column->count() > 4)
-                        <button type="button" wire:click="toggleStage({{ $stage->id }})" class="mt-2 w-full text-center text-[11px] font-medium text-slate-400 hover:underline">
-                            Ver menos
-                        </button>
-                    @endif
                 </div>
             @endforeach
         </div>
