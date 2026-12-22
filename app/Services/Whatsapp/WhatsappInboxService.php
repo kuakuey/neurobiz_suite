@@ -330,9 +330,11 @@ class WhatsappInboxService
      */
     private function timestampOf(array $message): Carbon
     {
+        $timezone = (string) config('app.timezone', 'America/Guayaquil');
+
         return isset($message['timestamp'])
-            ? Carbon::createFromTimestamp((int) $message['timestamp'])
-            : now();
+            ? Carbon::createFromTimestamp((int) $message['timestamp'], $timezone)
+            : now($timezone);
     }
 
     /**

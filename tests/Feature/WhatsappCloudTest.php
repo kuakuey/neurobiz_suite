@@ -16,6 +16,7 @@ use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -63,6 +64,22 @@ class WhatsappCloudTest extends TestCase
         $this->assertSame('Cristhian 🌪️', $conversation->name);
         $this->assertSame('Hola', $conversation->last_message_preview);
         $this->assertTrue($conversation->withinServiceWindow());
+    }
+
+    public function test_incoming_unix_time_is_shown_in_ecuador(): void
+    {
+        config(['app.timezone' => 'America/Guayaquil']);
+        date_default_timezone_set('America/Guayaquil');
+
+        $this->account();
+        $payload = $this->textPayload('wamid.TZ', 'Hola');
+        $payload['entry'][0]['changes'][0]['value']['messages'][0]['timestamp'] = (string) Carbon::parse('2026-12-22 00:19:00', 'UTC')->timestamp;
+
+        $this->postWebhook($payload)->assertOk();
+
+        $message = WhatsappMessage::query()->firstOrFail();
+        $this->assertSame('2026-12-21 19:19:00', $message->getRawOriginal('wa_timestamp'));
+        $this->assertSame('19:19', $message->wa_timestamp->timezone('America/Guayaquil')->format('H:i'));
     }
 
     public function test_status_updates_the_outbound_message(): void
