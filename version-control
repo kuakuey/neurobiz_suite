@@ -1,4 +1,4 @@
-7.3.0
+7.4.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 7.4.0 — El botón para plegar el menú lateral queda abajo y el menú ya no muestra la versión.
 - 7.3.0 — El menú lateral se pliega con animación y quedan solo los iconos, en lugar de desaparecer.
 - 7.2.0 — En computador se puede ocultar el menú lateral y volver a mostrarlo; la elección se recuerda.
 - 7.1.3 — En el pipeline la sombra de las tarjetas ya no se corta dentro de las columnas.

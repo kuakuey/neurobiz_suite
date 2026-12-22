@@ -73,7 +73,7 @@
     <div class="flex min-h-screen">
         {{-- Menú lateral · solo escritorio (≥1280px) --}}
         <aside id="app-sidebar" class="nav-drawer">
-            <div class="nav-head flex items-center justify-between gap-3 px-6 py-6">
+            <div class="nav-head flex items-center gap-3 px-6 py-6">
                 <a href="{{ route('dashboard') }}" wire:navigate.hover class="nav-full-only block min-w-0">
                     <img
                         src="{{ asset('brand/logo-light.svg') }}"
@@ -84,16 +84,6 @@
                 <a href="{{ route('dashboard') }}" wire:navigate.hover class="nav-mini-only h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1.5" aria-label="Neurobiz">
                     <img src="{{ asset('brand/mark.svg') }}" alt="" class="h-full w-full">
                 </a>
-                <button type="button" @click="toggleSidebar()" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
-                        :title="sidebarMini ? 'Expandir menú' : 'Plegar menú'" :aria-label="sidebarMini ? 'Expandir menú' : 'Plegar menú'"
-                        :aria-expanded="sidebarMini ? 'false' : 'true'" aria-controls="app-sidebar">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
-                        <path d="M9.5 4.5v15"/>
-                        <path class="nav-full-only" d="M16 9.5 13.5 12l2.5 2.5"/>
-                        <path class="nav-mini-only" d="M13.5 9.5 16 12l-2.5 2.5"/>
-                    </svg>
-                </button>
             </div>
             <nav class="no-scrollbar flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3">
                 @foreach ($nav as $item)
@@ -146,7 +136,17 @@
                         <span class="nav-full-only">Cerrar sesión</span>
                     </button>
                 </form>
-                <p class="nav-full-only mt-3 px-1 text-[11px] text-slate-300">Versión {{ config('app.version') }}</p>
+                <button type="button" @click="toggleSidebar()" class="nav-item mt-3 flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm text-slate-300 hover:bg-white/5 hover:text-white"
+                        :title="sidebarMini ? 'Expandir menú' : null" :aria-label="sidebarMini ? 'Expandir menú' : 'Plegar menú'"
+                        :aria-expanded="sidebarMini ? 'false' : 'true'" aria-controls="app-sidebar">
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
+                        <path d="M9.5 4.5v15"/>
+                        <path class="nav-full-only" d="M16 9.5 13.5 12l2.5 2.5"/>
+                        <path class="nav-mini-only" d="M13.5 9.5 16 12l-2.5 2.5"/>
+                    </svg>
+                    <span class="nav-label">Plegar menú</span>
+                </button>
             </div>
         </aside>
 
