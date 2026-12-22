@@ -32,7 +32,7 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/settings/integrations')->assertOk()->assertSee('Webhook')->assertDontSee('Chatwoot')
             ->assertDontSee('Chatbot')->assertSee('WhatsApp')->assertSee('Probar APIs')
             ->assertSee('Cómo configurar')
-            ->assertSee('JSON para n8n')
+            ->assertSee('No tienes que entender este texto')
             ->assertSee('n8n-nodes-base.webhook')
             ->assertSee('Import from JSON');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');

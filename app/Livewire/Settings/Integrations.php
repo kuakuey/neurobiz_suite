@@ -123,7 +123,7 @@ class Integrations extends Component
             'nodes' => [
                 [
                     'parameters' => [
-                        'content' => "## NeuroBiz\n1. n8n → ⋮ → Import from JSON y pega este flujo.\n2. Actívalo y copia la URL de producción del nodo Webhook al CRM.\n3. Si el HMAC o el token API dicen TU_…, pégalos en esos nodos después de generarlos aquí.",
+                        'content' => "## Qué hacer ahora\n1. Enciende este flujo (interruptor ON).\n2. Abre el cuadro Webhook y copia la URL de Production (no Test).\n3. Pégala en el CRM, marca Encender y pulsa Guardar.\n4. Si ves TU_TOKEN_API, genera la contraseña en el CRM y pégala aquí.",
                         'height' => 300,
                         'width' => 340,
                         'color' => 6,
