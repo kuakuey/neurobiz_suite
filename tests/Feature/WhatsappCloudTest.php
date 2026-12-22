@@ -722,12 +722,13 @@ class WhatsappCloudTest extends TestCase
         $inbox = Livewire::actingAs($user)
             ->test(Inbox::class)
             ->call('selectConversation', $conversation->id)
-            ->assertSee('Activar bot')
+            ->assertSee('Activar bot global')
+            ->assertSeeHtml('aria-label="Activar bot"')
             ->assertDontSee('Bot activo')
             ->assertSee('Escribe un mensaje')
             ->call('toggleBot')
             ->assertSee('Bot activo')
-            ->assertDontSee('Activar bot')
+            ->assertDontSeeHtml('aria-label="Activar bot"')
             ->assertDontSee('Escribe un mensaje')
             ->assertSee('El bot está atendiendo este chat.');
 
@@ -735,7 +736,7 @@ class WhatsappCloudTest extends TestCase
         $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.activated')->count());
 
         $inbox->call('toggleBot')
-            ->assertSee('Activar bot')
+            ->assertSeeHtml('aria-label="Activar bot"')
             ->assertDontSee('Bot activo')
             ->assertSee('Escribe un mensaje');
         $this->assertFalse($conversation->fresh()->bot_active);
@@ -750,6 +751,86 @@ class WhatsappCloudTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
             && $request['type'] === 'whatsapp.bot.deactivated'
             && $request['data']['bot_active'] === false);
+    }
+
+    public function test_inbox_toggles_the_global_bot_on_all_chats_and_notifies_n8n(): void
+    {
+        $account = $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $one = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Uno',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+        $two = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593998888888',
+            'phone_e164' => '+593998888888',
+            'name' => 'Dos',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $one->id)
+            ->assertSee('Activar bot global')
+            ->assertSee('Escribe un mensaje')
+            ->call('toggleGlobalBot')
+            ->assertSee('Desactivar bot global')
+            ->assertDontSee('Escribe un mensaje')
+            ->assertSee('El bot está atendiendo este chat.');
+
+        $this->assertTrue($one->fresh()->bot_active);
+        $this->assertTrue($two->fresh()->bot_active);
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.global.activated')->count());
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('toggleGlobalBot')
+            ->assertSee('Activar bot global')
+            ->assertDontSeeHtml('aria-label="Desactivar bot global"');
+
+        $this->assertFalse($one->fresh()->bot_active);
+        $this->assertFalse($two->fresh()->bot_active);
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.global.deactivated')->count());
+
+        $this->app->terminate();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.bot.global.activated'
+            && $request['data']['scope'] === 'global'
+            && $request['data']['bot_active'] === true
+            && $request['data']['chats_updated'] === 2);
+        Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
+            && $request['type'] === 'whatsapp.bot.global.deactivated'
+            && $request['data']['bot_active'] === false);
+    }
+
+    public function test_new_chats_inherit_the_global_bot(): void
+    {
+        $this->account();
+        app(\App\Services\Whatsapp\WhatsappAutomation::class)->setGlobalActive(true);
+
+        $payload = $this->textPayload('wamid.GLOBAL', 'Hola');
+        $payload['entry'][0]['changes'][0]['value']['contacts'][0]['wa_id'] = '593991111111';
+        $payload['entry'][0]['changes'][0]['value']['messages'][0]['from'] = '593991111111';
+        $this->postWebhook($payload)->assertOk();
+
+        $conversation = WhatsappConversation::query()->where('wa_id', '593991111111')->firstOrFail();
+        $this->assertTrue($conversation->bot_active);
     }
 
     public function test_n8n_replies_through_the_line_of_the_chat(): void

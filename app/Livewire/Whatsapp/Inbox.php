@@ -89,6 +89,17 @@ class Inbox extends Component
         $this->draft = '';
     }
 
+    public function toggleGlobalBot(WhatsappAutomation $automation): void
+    {
+        abort_unless(auth()->user()?->canEditAnyCrm(), 403);
+
+        $active = ! $automation->globalActive();
+        $automation->setGlobalActive($active);
+        $this->dispatch('toast', message: $active
+            ? 'Bot global activado. Todos los chats usan el bot.'
+            : 'Bot global desactivado.');
+    }
+
     public function toggleBot(WhatsappAutomation $automation): void
     {
         $conversation = $this->selectedConversation();
@@ -362,6 +373,8 @@ class Inbox extends Component
             'canReply' => $selectedConversation ? $this->canReply($selectedConversation) : false,
             'canSaveContact' => (bool) $user?->canEditAnyCrm(),
             'canUseCrmActions' => $selectedConversation ? $this->canUseCrmActions($selectedConversation) : false,
+            'canToggleGlobalBot' => (bool) $user?->canEditAnyCrm(),
+            'botGlobal' => app(WhatsappAutomation::class)->globalActive(),
             'pipelines' => $pipelines,
             'dealStages' => $pipelines->firstWhere('id', $this->dealPipelineId)?->stages ?? collect(),
             'offerings' => $crmOpen

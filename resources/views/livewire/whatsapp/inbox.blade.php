@@ -63,11 +63,21 @@
 
     <x-page-header title="WhatsApp" subtitle="Chats de tus líneas de la API oficial.">
         <x-slot:actions>
-            @if (auth()->user()?->isAdmin())
-                <a href="{{ route('settings.whatsapp') }}" wire:navigate class="btn btn-secondary btn-sm">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-                    Líneas
-                </a>
+            @if ($canToggleGlobalBot)
+                <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-2.5 py-1">
+                    <span class="text-xs font-medium text-slate-600">{{ $botGlobal ? 'Desactivar bot global' : 'Activar bot global' }}</span>
+                    <button
+                        type="button"
+                        wire:click="toggleGlobalBot"
+                        role="switch"
+                        aria-checked="{{ $botGlobal ? 'true' : 'false' }}"
+                        aria-label="{{ $botGlobal ? 'Desactivar bot global' : 'Activar bot global' }}"
+                        title="{{ $botGlobal ? 'Desactivar bot global' : 'Activar bot global' }}"
+                        class="switch-bot {{ $botGlobal ? 'is-on' : 'is-off' }}"
+                    >
+                        <span class="switch-bot-knob"></span>
+                    </button>
+                </div>
             @endif
         </x-slot:actions>
     </x-page-header>

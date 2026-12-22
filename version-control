@@ -1,4 +1,4 @@
-8.10.1
+8.11.1
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,8 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.11.1 — En WhatsApp ya no está el botón Líneas del encabezado.
+- 8.11.0 — En WhatsApp hay un interruptor de bot global: enciende o apaga el bot en todos los chats y avisa a n8n.
 - 8.10.1 — En WhatsApp ya no está Borrar chat ni Vaciar chats: el contacto se elimina desde la ficha.
 - 8.10.0 — En la ficha del contacto, debajo de Acciones rápidas, hay un botón rojo para eliminar el contacto con sus chats, historial y oportunidades.
 - 8.9.0 — En WhatsApp se puede borrar un chat o vaciar toda la bandeja. Los contactos se quedan y un mensaje nuevo vuelve a abrir el chat.

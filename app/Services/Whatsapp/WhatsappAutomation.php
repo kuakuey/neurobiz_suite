@@ -7,10 +7,27 @@ use App\Models\Integration;
 use App\Models\OutboundEvent;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class WhatsappAutomation
 {
+    private const GLOBAL_CACHE_KEY = 'whatsapp.bot_global';
+
+    public function globalActive(): bool
+    {
+        return (bool) Cache::get(self::GLOBAL_CACHE_KEY, false);
+    }
+
+    public function setGlobalActive(bool $active): int
+    {
+        Cache::forever(self::GLOBAL_CACHE_KEY, $active);
+        $updated = WhatsappConversation::query()->update(['bot_active' => $active]);
+        $this->notifyBotGlobalToggled($active, $updated);
+
+        return $updated;
+    }
+
     /**
      * Avisa a n8n de un mensaje nuevo del cliente, si la integración está activa y tiene URL.
      */
@@ -53,6 +70,35 @@ class WhatsappAutomation
             'payload' => [
                 ...$this->conversationPayload($conversation),
                 'bot_active' => $active,
+                'activated_by' => $user?->id,
+                'activated_by_name' => $user?->name,
+                'occurred_at' => now()->toIso8601String(),
+            ],
+            'status' => 'pending',
+            'attempts' => 0,
+        ]);
+
+        DispatchOutboundEventJob::dispatchAfterResponse($event);
+    }
+
+    /**
+     * Avisa a n8n que el bot se encendió o apagó en todos los chats.
+     */
+    public function notifyBotGlobalToggled(bool $active, int $chatsUpdated): void
+    {
+        if (! $this->canDeliver()) {
+            return;
+        }
+
+        $user = auth()->user();
+        $event = OutboundEvent::query()->create([
+            'event_id' => (string) Str::uuid(),
+            'type' => $active ? 'whatsapp.bot.global.activated' : 'whatsapp.bot.global.deactivated',
+            'destination' => 'n8n',
+            'payload' => [
+                'bot_active' => $active,
+                'scope' => 'global',
+                'chats_updated' => $chatsUpdated,
                 'activated_by' => $user?->id,
                 'activated_by_name' => $user?->name,
                 'occurred_at' => now()->toIso8601String(),

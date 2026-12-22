@@ -192,6 +192,8 @@ class Integrations extends Component
             'whatsapp.message.received' => 'WhatsApp recibido',
             'whatsapp.bot.activated' => 'Bot activado',
             'whatsapp.bot.deactivated' => 'Bot desactivado',
+            'whatsapp.bot.global.activated' => 'Bot global activado',
+            'whatsapp.bot.global.deactivated' => 'Bot global desactivado',
             'person.created' => 'Contacto creado',
             'person.updated' => 'Contacto actualizado',
             'deal.created' => 'Oportunidad creada',

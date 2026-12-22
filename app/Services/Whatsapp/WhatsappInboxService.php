@@ -300,6 +300,7 @@ class WhatsappInboxService
             [
                 'phone_e164' => $phone,
                 'name' => $this->text($name),
+                'bot_active' => $this->automation->globalActive(),
             ],
         );
 
