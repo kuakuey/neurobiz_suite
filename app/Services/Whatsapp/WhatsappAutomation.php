@@ -19,13 +19,10 @@ class WhatsappAutomation
         return (bool) Cache::get(self::GLOBAL_CACHE_KEY, false);
     }
 
-    public function setGlobalActive(bool $active): int
+    public function setGlobalActive(bool $active): void
     {
         Cache::forever(self::GLOBAL_CACHE_KEY, $active);
-        $updated = WhatsappConversation::query()->update(['bot_active' => $active]);
-        $this->notifyBotGlobalToggled($active, $updated);
-
-        return $updated;
+        $this->notifyBotGlobalToggled($active);
     }
 
     /**
@@ -82,9 +79,9 @@ class WhatsappAutomation
     }
 
     /**
-     * Avisa a n8n que el bot se encendió o apagó en todos los chats.
+     * Avisa a n8n que el valor por defecto del bot para chats nuevos cambió.
      */
-    public function notifyBotGlobalToggled(bool $active, int $chatsUpdated): void
+    public function notifyBotGlobalToggled(bool $active): void
     {
         if (! $this->canDeliver()) {
             return;
@@ -97,8 +94,8 @@ class WhatsappAutomation
             'destination' => 'n8n',
             'payload' => [
                 'bot_active' => $active,
-                'scope' => 'global',
-                'chats_updated' => $chatsUpdated,
+                'scope' => 'new_chats',
+                'default_for_new_chats' => $active,
                 'activated_by' => $user?->id,
                 'activated_by_name' => $user?->name,
                 'occurred_at' => now()->toIso8601String(),

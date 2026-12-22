@@ -753,7 +753,7 @@ class WhatsappCloudTest extends TestCase
             && $request['data']['bot_active'] === false);
     }
 
-    public function test_inbox_toggles_the_global_bot_on_all_chats_and_notifies_n8n(): void
+    public function test_inbox_toggles_the_global_bot_default_without_changing_existing_chats(): void
     {
         $account = $this->account();
         Integration::query()->create([
@@ -764,19 +764,21 @@ class WhatsappCloudTest extends TestCase
             'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
         ]);
         $user = User::factory()->create(['role' => Role::Admin]);
-        $one = WhatsappConversation::query()->create([
+        $off = WhatsappConversation::query()->create([
             'whatsapp_account_id' => $account->id,
             'wa_id' => '593995737927',
             'phone_e164' => '+593995737927',
-            'name' => 'Uno',
+            'name' => 'Apagado',
+            'bot_active' => false,
             'last_inbound_at' => now(),
             'last_message_at' => now(),
         ]);
-        $two = WhatsappConversation::query()->create([
+        $on = WhatsappConversation::query()->create([
             'whatsapp_account_id' => $account->id,
             'wa_id' => '593998888888',
             'phone_e164' => '+593998888888',
-            'name' => 'Dos',
+            'name' => 'Encendido',
+            'bot_active' => true,
             'last_inbound_at' => now(),
             'last_message_at' => now(),
         ]);
@@ -785,35 +787,37 @@ class WhatsappCloudTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Inbox::class)
-            ->call('selectConversation', $one->id)
+            ->call('selectConversation', $off->id)
             ->assertSee('Activar bot global')
             ->assertSee('Escribe un mensaje')
             ->call('toggleGlobalBot')
             ->assertSee('Desactivar bot global')
-            ->assertDontSee('Escribe un mensaje')
-            ->assertSee('El bot está atendiendo este chat.');
+            ->assertSee('Escribe un mensaje')
+            ->assertDontSee('El bot está atendiendo este chat.');
 
-        $this->assertTrue($one->fresh()->bot_active);
-        $this->assertTrue($two->fresh()->bot_active);
+        $this->assertFalse($off->fresh()->bot_active);
+        $this->assertTrue($on->fresh()->bot_active);
         $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.global.activated')->count());
 
         Livewire::actingAs($user)
             ->test(Inbox::class)
+            ->call('selectConversation', $on->id)
             ->call('toggleGlobalBot')
             ->assertSee('Activar bot global')
-            ->assertDontSeeHtml('aria-label="Desactivar bot global"');
+            ->assertDontSeeHtml('aria-label="Desactivar bot global"')
+            ->assertSee('El bot está atendiendo este chat.');
 
-        $this->assertFalse($one->fresh()->bot_active);
-        $this->assertFalse($two->fresh()->bot_active);
+        $this->assertFalse($off->fresh()->bot_active);
+        $this->assertTrue($on->fresh()->bot_active);
         $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.global.deactivated')->count());
 
         $this->app->terminate();
 
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
             && $request['type'] === 'whatsapp.bot.global.activated'
-            && $request['data']['scope'] === 'global'
+            && $request['data']['scope'] === 'new_chats'
             && $request['data']['bot_active'] === true
-            && $request['data']['chats_updated'] === 2);
+            && $request['data']['default_for_new_chats'] === true);
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook'
             && $request['type'] === 'whatsapp.bot.global.deactivated'
             && $request['data']['bot_active'] === false);
@@ -821,7 +825,14 @@ class WhatsappCloudTest extends TestCase
 
     public function test_new_chats_inherit_the_global_bot(): void
     {
-        $this->account();
+        $account = $this->account();
+        $existing = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'bot_active' => false,
+            'last_inbound_at' => now(),
+        ]);
         app(\App\Services\Whatsapp\WhatsappAutomation::class)->setGlobalActive(true);
 
         $payload = $this->textPayload('wamid.GLOBAL', 'Hola');
@@ -829,6 +840,7 @@ class WhatsappCloudTest extends TestCase
         $payload['entry'][0]['changes'][0]['value']['messages'][0]['from'] = '593991111111';
         $this->postWebhook($payload)->assertOk();
 
+        $this->assertFalse($existing->fresh()->bot_active);
         $conversation = WhatsappConversation::query()->where('wa_id', '593991111111')->firstOrFail();
         $this->assertTrue($conversation->bot_active);
     }

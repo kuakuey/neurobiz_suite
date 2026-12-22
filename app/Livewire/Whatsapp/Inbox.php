@@ -96,8 +96,8 @@ class Inbox extends Component
         $active = ! $automation->globalActive();
         $automation->setGlobalActive($active);
         $this->dispatch('toast', message: $active
-            ? 'Bot global activado. Todos los chats usan el bot.'
-            : 'Bot global desactivado.');
+            ? 'Bot global activado. Los chats nuevos lo tendrán encendido.'
+            : 'Bot global desactivado. Los chats nuevos lo tendrán apagado.');
     }
 
     public function toggleBot(WhatsappAutomation $automation): void

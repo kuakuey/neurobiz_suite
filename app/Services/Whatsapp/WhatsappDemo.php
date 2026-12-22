@@ -58,6 +58,7 @@ class WhatsappDemo
                 'phone_e164' => $person->phone_e164,
                 'name' => $person->name ?: 'Cliente demo',
                 'unread_count' => 0,
+                'bot_active' => app(WhatsappAutomation::class)->globalActive(),
             ]);
 
             $this->seedHistory($conversation);
