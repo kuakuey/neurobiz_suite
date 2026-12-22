@@ -31,6 +31,7 @@ class PersonObserver
             $person->deals()
                 ->where('title', $person->getOriginal('name'))
                 ->update(['title' => $person->name]);
+            $person->whatsappConversations()->update(['name' => $person->name]);
         }
     }
 

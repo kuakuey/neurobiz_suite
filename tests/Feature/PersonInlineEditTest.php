@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Livewire\People\Index;
 use App\Livewire\People\Show;
+use App\Livewire\Whatsapp\Inbox;
 use App\Models\Activity;
 use App\Models\Deal;
 use App\Models\Offering;
 use App\Models\Person;
 use App\Models\Pipeline;
 use App\Models\User;
+use App\Models\WhatsappAccount;
+use App\Models\WhatsappConversation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -104,6 +107,54 @@ class PersonInlineEditTest extends TestCase
             ->assertDontSee('wire:model="editCity"', false);
 
         $this->assertSame('Cuenca', $person->fresh()->city);
+    }
+
+    public function test_saving_the_contact_name_shows_it_on_the_card_and_whatsapp(): void
+    {
+        $user = User::factory()->create();
+        $person = Person::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'Nombre viejo',
+        ]);
+        $account = WhatsappAccount::query()->create([
+            'name' => 'Ventas',
+            'phone_number_id' => '1001',
+            'is_active' => true,
+            'credentials' => [
+                'access_token' => 'token',
+                'app_secret' => 'secret',
+                'verify_token' => 'verify-token',
+            ],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'person_id' => $person->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Push de WhatsApp',
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Show::class, ['person' => $person])
+            ->call('startPersonEdit', $person->id)
+            ->set('editName', 'Ana Ruiz')
+            ->call('savePersonEdit')
+            ->assertSee('Ana Ruiz')
+            ->assertDontSee('Nombre viejo')
+            ->assertDispatched('person-saved')
+            ->assertDispatched('toast', message: 'Se guardó Ana Ruiz.');
+
+        $this->assertSame('Ana Ruiz', $person->fresh()->name);
+        $this->assertSame('Ana Ruiz', $conversation->fresh()->name);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->assertSee('Ana Ruiz')
+            ->assertDontSee('Push de WhatsApp')
+            ->assertDontSee('Nombre viejo');
     }
 
     public function test_information_tab_shows_the_same_fields_as_edit_contact(): void

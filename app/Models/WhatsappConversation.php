@@ -49,6 +49,11 @@ class WhatsappConversation extends Model
 
     public function displayName(): string
     {
+        $personName = $this->relationLoaded('person') ? $this->person?->name : null;
+        if (is_string($personName) && trim($personName) !== '') {
+            return $personName;
+        }
+
         return $this->name ?: ($this->phone_e164 ?: '+'.$this->wa_id);
     }
 

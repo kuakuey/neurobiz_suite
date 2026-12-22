@@ -239,7 +239,7 @@ class Show extends Component
     {
         $this->person = $person;
         $this->reload();
-        $this->dispatch('toast', message: 'Persona actualizada.');
+        $this->dispatch('toast', message: 'Se guardó '.$person->name.'.');
     }
 
     /**

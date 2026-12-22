@@ -123,7 +123,8 @@ trait EditsPersonInline
         $saved = $matcher->updatePerson($person, $attributes);
         $this->afterPersonSaved($saved);
         $this->cancelPersonEdit();
-        session()->flash('status', 'Persona actualizada.');
+        $this->dispatch('person-saved', id: $saved->id);
+        session()->flash('status', 'Se guardó '.$saved->name.'.');
     }
 
     public function isEditingPerson(Person $person): bool
