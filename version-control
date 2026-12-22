@@ -1,4 +1,4 @@
-8.3.3
+8.4.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.4.0 — En Webhook, la configuración ocupa el 60% y a la derecha un 40% muestra en vivo si llega, falla o está en cola.
 - 8.3.3 — El recuadro del JSON de n8n mide 100 px de alto.
 - 8.3.2 — En Webhook cada paso va en su recuadro y el JSON queda en una sola línea para copiar.
 - 8.3.1 — La guía de Webhook se explica en pasos simples, para quien no ha usado n8n.

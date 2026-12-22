@@ -1,4 +1,4 @@
-<div class="app-fill-md flex flex-col gap-3 overflow-hidden" wire:poll.60s.visible>
+<div class="app-fill-md flex flex-col gap-3 overflow-hidden" wire:poll.5s.visible>
     <x-page-header title="Integraciones" subtitle="WhatsApp, webhook y pruebas de API.">
         @if ($tab === 'n8n')
             <x-slot:actions>
@@ -14,7 +14,8 @@
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     @if($tab === 'n8n')
-        <form wire:submit="saveN8n" class="no-scrollbar min-h-0 w-full max-w-2xl flex-1 space-y-3 overflow-y-auto overscroll-contain">
+        <div class="grid min-h-0 flex-1 gap-3 overflow-hidden max-lg:grid-rows-[minmax(0,1fr)_16rem] lg:grid-cols-[3fr_2fr]">
+        <form wire:submit="saveN8n" class="no-scrollbar min-h-0 min-w-0 space-y-3 overflow-y-auto overscroll-contain">
             <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p class="text-sm text-slate-600">Aquí unes este CRM con <strong>n8n</strong> (otro programa, en otra pestaña). El CRM avisa a n8n cuando llega un WhatsApp o cambia un contacto. Si nunca lo has hecho, pulsa <strong>Cómo configurar</strong> arriba y sigue los recuadros en orden.</p>
             </section>
@@ -75,6 +76,43 @@
                 </div>
             </details>
         </form>
+
+        <aside class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                <div>
+                    <p class="text-sm font-semibold text-navy">En vivo</p>
+                    <p class="text-[11px] text-slate-500">Si llega, si falla o si está en cola. Se actualiza solo.</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
+                    Ahora
+                </span>
+            </div>
+            <ul class="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+                @forelse ($liveFeed as $item)
+                    <li wire:key="{{ $item['id'] }}" class="rounded-xl px-3 py-2 {{ $item['tone'] === 'error' ? 'bg-rose-50' : ($item['tone'] === 'ok' ? 'bg-emerald-50/80' : 'bg-amber-50') }}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-navy">{{ $item['title'] }}</p>
+                                <p class="text-[11px] {{ $item['tone'] === 'error' ? 'text-rose-700' : ($item['tone'] === 'ok' ? 'text-emerald-800' : 'text-amber-800') }}">{{ $item['label'] }}</p>
+                                @if ($item['detail'] !== '')
+                                    <p class="mt-0.5 break-all text-[11px] text-slate-500">{{ $item['detail'] }}</p>
+                                @endif
+                            </div>
+                            <div class="shrink-0 text-right">
+                                <p class="text-[11px] tabular-nums text-slate-400">{{ $item['at']?->timezone(config('app.timezone'))->format('H:i:s') }}</p>
+                                @if ($item['retryId'])
+                                    <button type="button" wire:click="retry({{ $item['retryId'] }})" class="mt-1 text-[11px] font-medium text-teal-700">Reintentar</button>
+                                @endif
+                            </div>
+                        </div>
+                    </li>
+                @empty
+                    <li class="px-2 py-8 text-center text-sm text-slate-500">Todavía no pasa nada. Cuando el CRM avise a n8n o entre un WhatsApp, sale aquí.</li>
+                @endforelse
+            </ul>
+        </aside>
+        </div>
     @endif
 
     @if($tab === 'whatsapp')
@@ -150,7 +188,7 @@
                     </li>
                     <li class="flex gap-3 rounded-xl border border-slate-200 bg-white p-3">
                         <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-semibold text-violet-800">7</span>
-                        <p>Prueba: manda un WhatsApp a tu línea. Luego abre la pestaña <strong>Logs</strong> de aquí. Si el envío dice <strong>sent</strong>, ya está conectado. Si dice error, pulsa Reintentar.</p>
+                        <p>Prueba: manda un WhatsApp a tu línea. Mira el recuadro <strong>En vivo</strong> (a la derecha). Si dice que llegó, ya está. Si sale en rojo, pulsa Reintentar.</p>
                     </li>
                     <li class="flex gap-3 rounded-xl border border-slate-200 bg-white p-3">
                         <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-semibold text-violet-800">8</span>

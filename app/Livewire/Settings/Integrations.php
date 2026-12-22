@@ -103,14 +103,84 @@ class Integrations extends Component
         $whatsappReplyUrl = url('/webhooks/whatsapp/bot');
         $apiBase = url('/api/v1');
 
+        $inbound = InboundWebhookLog::query()->latest()->limit(40)->get();
+        $outbound = OutboundEvent::query()->latest()->limit(40)->get();
+
         return view('livewire.settings.integrations', [
-            'inbound' => InboundWebhookLog::query()->latest()->limit(30)->get(),
-            'outbound' => OutboundEvent::query()->latest()->limit(30)->get(),
+            'inbound' => $inbound,
+            'outbound' => $outbound,
+            'liveFeed' => $this->liveFeed($inbound, $outbound),
             'diagnosticUrl' => url('/webhooks/diagnostico'),
             'whatsappReplyUrl' => $whatsappReplyUrl,
             'apiBase' => $apiBase,
             'n8nWorkflowJson' => $this->n8nWorkflowJson($whatsappReplyUrl, $apiBase),
         ]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, InboundWebhookLog>  $inbound
+     * @param  \Illuminate\Support\Collection<int, OutboundEvent>  $outbound
+     * @return list<array{id: string, at: \Illuminate\Support\Carbon, title: string, tone: string, label: string, detail: string, retryId: int|null}>
+     */
+    private function liveFeed($inbound, $outbound): array
+    {
+        $items = $outbound->map(function (OutboundEvent $event) {
+            $tone = match ($event->status) {
+                'sent' => 'ok',
+                'failed' => 'error',
+                default => 'wait',
+            };
+            $label = match ($event->status) {
+                'sent' => 'Llegó a n8n',
+                'failed' => 'Error',
+                default => 'En cola',
+            };
+
+            return [
+                'id' => 'out-'.$event->id,
+                'at' => $event->updated_at ?? $event->created_at,
+                'title' => $this->eventTitle((string) $event->type),
+                'tone' => $tone,
+                'label' => $label,
+                'detail' => (string) ($event->last_error ?? ''),
+                'retryId' => $event->status === 'sent' ? null : $event->id,
+            ];
+        })->concat($inbound->map(function (InboundWebhookLog $log) {
+            $ok = $log->processed && $log->signature_ok !== false;
+            $tone = $ok ? 'ok' : ($log->skip_reason || $log->signature_ok === false ? 'error' : 'wait');
+            $label = $ok ? 'Entró al CRM' : ($log->skip_reason ? 'No se procesó' : 'Pendiente');
+
+            return [
+                'id' => 'in-'.$log->id,
+                'at' => $log->created_at,
+                'title' => $this->eventTitle((string) ($log->event_type ?: $log->provider)),
+                'tone' => $tone,
+                'label' => $label,
+                'detail' => (string) ($log->skip_reason ?? ''),
+                'retryId' => null,
+            ];
+        }));
+
+        return $items
+            ->sortByDesc(fn (array $item) => $item['at']?->timestamp ?? 0)
+            ->take(40)
+            ->values()
+            ->all();
+    }
+
+    private function eventTitle(string $type): string
+    {
+        return match ($type) {
+            'whatsapp.message.received' => 'WhatsApp recibido',
+            'person.created' => 'Contacto creado',
+            'person.updated' => 'Contacto actualizado',
+            'deal.created' => 'Oportunidad creada',
+            'deal.stage_changed' => 'Oportunidad movida',
+            'deal.won' => 'Oportunidad ganada',
+            'deal.lost' => 'Oportunidad perdida',
+            'activity.overdue' => 'Actividad vencida',
+            default => $type !== '' ? $type : 'Evento',
+        };
     }
 
     private function n8nWorkflowJson(string $whatsappReplyUrl, string $apiBase): string

@@ -34,7 +34,9 @@ class AuthenticatedPagesTest extends TestCase
             ->assertSee('Cómo configurar')
             ->assertSee('No tienes que entender este texto')
             ->assertSee('n8n-nodes-base.webhook')
-            ->assertSee('Import from JSON');
+            ->assertSee('Import from JSON')
+            ->assertSee('En vivo')
+            ->assertSee('Todavía no pasa nada');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');
         $this->get('/settings/integrations?tab=apis')->assertOk()
             ->assertSee('Probar APIs')
