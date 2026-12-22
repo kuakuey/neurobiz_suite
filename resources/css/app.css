@@ -596,6 +596,96 @@ body.nav-hidden {
     }
 }
 
+/* Menú lateral plegado en computador: quedan solo los iconos. */
+.nav-mini-only {
+    display: none;
+}
+
+@media (min-width: 1280px) {
+    .nav-drawer {
+        overflow: hidden;
+        white-space: nowrap;
+    }
+
+    .nav-drawer .nav-label {
+        max-width: 10rem;
+        overflow: hidden;
+    }
+
+    .nav-drawer .nav-chevron {
+        max-width: 1rem;
+    }
+
+    html.sidebar-mini .nav-drawer {
+        width: 4.5rem;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-full-only {
+        display: none;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-mini-only {
+        display: flex;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-label,
+    html.sidebar-mini .nav-drawer .nav-chevron {
+        max-width: 0;
+        opacity: 0;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-item {
+        gap: 0;
+        padding-left: 0.875rem;
+        padding-right: 0.875rem;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-item-sub {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-sub {
+        margin-left: 0;
+        padding-left: 0;
+        border-left-width: 0;
+        border-radius: 0.5rem;
+        background: rgb(255 255 255 / 0.07);
+    }
+
+    html.sidebar-mini .nav-drawer .nav-head {
+        flex-direction: column;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    html.sidebar-mini .nav-drawer .nav-foot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+}
+
+@media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+    html.sidebar-animate .nav-drawer {
+        transition: width 0.25s ease;
+    }
+
+    html.sidebar-animate .nav-drawer .nav-label,
+    html.sidebar-animate .nav-drawer .nav-chevron {
+        transition: max-width 0.25s ease, opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    html.sidebar-animate .nav-drawer .nav-item,
+    html.sidebar-animate .nav-drawer .nav-sub {
+        transition: gap 0.25s ease, padding 0.25s ease, margin 0.25s ease, background-color 0.25s ease;
+    }
+
+    html.sidebar-animate .nav-drawer .nav-mini-only {
+        animation: fade-in 0.25s ease;
+    }
+}
+
 /* iOS hace zoom al enfocar campos con fuente menor a 16px. */
 @media (max-width: 639px) {
     input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),

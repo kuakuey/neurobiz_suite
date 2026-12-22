@@ -6,6 +6,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Inicio' }} · {{ config('app.name') }}</title>
     @include('partials.favicons')
+    {{-- Pliega el menú antes de pintar; Livewire reescribe los atributos de <html> al navegar. --}}
+    <script>
+        (() => {
+            const apply = () => document.documentElement.classList.toggle('sidebar-mini', localStorage.getItem('neurobiz.sidebar') === 'mini');
+            apply();
+            if (! window.neurobizSidebarBound) {
+                window.neurobizSidebarBound = true;
+                document.addEventListener('livewire:navigating', (event) => event.detail?.onSwap?.(apply));
+                document.addEventListener('livewire:navigated', apply);
+            }
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -27,6 +39,19 @@
     x-data="{
         sheet: null,
         groups: @js($groupsInit),
+        sidebarMini: localStorage.getItem('neurobiz.sidebar') === 'mini',
+        sidebarTimer: null,
+        toggleSidebar() {
+            this.sidebarMini = ! this.sidebarMini;
+            localStorage.setItem('neurobiz.sidebar', this.sidebarMini ? 'mini' : 'full');
+
+            // La animación solo se activa al pulsar, para que no se repita al navegar.
+            const root = document.documentElement;
+            root.classList.add('sidebar-animate');
+            root.classList.toggle('sidebar-mini', this.sidebarMini);
+            clearTimeout(this.sidebarTimer);
+            this.sidebarTimer = setTimeout(() => root.classList.remove('sidebar-animate'), 300);
+        },
         toggleSheet(key) {
             this.sheet = this.sheet === key ? null : key;
         },
@@ -48,60 +73,80 @@
     <div class="flex min-h-screen">
         {{-- Menú lateral · solo escritorio (≥1280px) --}}
         <aside id="app-sidebar" class="nav-drawer">
-            <div class="flex items-center justify-between gap-3 px-6 py-6">
-                <a href="{{ route('dashboard') }}" wire:navigate.hover class="block min-w-0">
+            <div class="nav-head flex items-center justify-between gap-3 px-6 py-6">
+                <a href="{{ route('dashboard') }}" wire:navigate.hover class="nav-full-only block min-w-0">
                     <img
                         src="{{ asset('brand/logo-light.svg') }}"
                         alt="Neurobiz"
                         class="h-8 w-auto max-w-[9.5rem]"
                     >
                 </a>
+                <a href="{{ route('dashboard') }}" wire:navigate.hover class="nav-mini-only h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1.5" aria-label="Neurobiz">
+                    <img src="{{ asset('brand/mark.svg') }}" alt="" class="h-full w-full">
+                </a>
+                <button type="button" @click="toggleSidebar()" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+                        :title="sidebarMini ? 'Expandir menú' : 'Plegar menú'" :aria-label="sidebarMini ? 'Expandir menú' : 'Plegar menú'"
+                        :aria-expanded="sidebarMini ? 'false' : 'true'" aria-controls="app-sidebar">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
+                        <path d="M9.5 4.5v15"/>
+                        <path class="nav-full-only" d="M16 9.5 13.5 12l2.5 2.5"/>
+                        <path class="nav-mini-only" d="M13.5 9.5 16 12l-2.5 2.5"/>
+                    </svg>
+                </button>
             </div>
-            <nav class="flex-1 space-y-2.5 overflow-y-auto px-3">
+            <nav class="no-scrollbar flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3">
                 @foreach ($nav as $item)
                     @if (isset($item['children']))
                         <div>
                             <button
                                 type="button"
-                                class="flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm {{ $navLink($item['active']) }}"
+                                class="nav-item flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-left text-sm {{ $navLink($item['active']) }}"
                                 @click="toggleGroup('{{ $item['key'] }}')"
+                                :title="sidebarMini ? '{{ $item['label'] }}' : null"
                                 :aria-expanded="groups.{{ $item['key'] }} ? 'true' : 'false'"
                             >
                                 <svg class="h-5 w-5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $item['icon'] !!}</svg>
-                                <span class="flex-1">{{ $item['label'] }}</span>
-                                <svg class="h-4 w-4 shrink-0 opacity-70 transition-transform" :class="groups.{{ $item['key'] }} && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <span class="nav-label flex-1">{{ $item['label'] }}</span>
+                                <svg class="nav-chevron h-4 w-4 shrink-0 opacity-70 transition-transform" :class="groups.{{ $item['key'] }} && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
                                 </svg>
                             </button>
-                            <div x-show="groups.{{ $item['key'] }}" x-cloak class="mb-2 ml-3 mt-1 space-y-1 border-l border-white/10 pl-2">
+                            <div x-show="groups.{{ $item['key'] }}" x-cloak class="nav-sub mb-2 ml-3 mt-1 space-y-1 border-l border-white/10 pl-2">
                                 @foreach ($item['children'] as $child)
                                     <a href="{{ route($child['route']) }}" wire:navigate.hover
-                                       class="flex items-center gap-4 rounded-lg px-3 py-2 text-sm {{ $navLink($child['active']) }}">
+                                       :title="sidebarMini ? '{{ $child['label'] }}' : null"
+                                       class="nav-item nav-item-sub flex items-center gap-4 rounded-lg px-3 py-2 text-sm {{ $navLink($child['active']) }}">
                                         <svg class="h-4 w-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $child['icon'] !!}</svg>
-                                        <span>{{ $child['label'] }}</span>
+                                        <span class="nav-label">{{ $child['label'] }}</span>
                                     </a>
                                 @endforeach
                             </div>
                         </div>
                     @else
                         <a href="{{ route($item['route']) }}" wire:navigate.hover
-                           class="flex items-center gap-4 rounded-lg px-3 py-2.5 text-sm {{ $navLink($item['active']) }}">
+                           :title="sidebarMini ? '{{ $item['label'] }}' : null"
+                           class="nav-item flex items-center gap-4 rounded-lg px-3 py-2.5 text-sm {{ $navLink($item['active']) }}">
                             <svg class="h-5 w-5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $item['icon'] !!}</svg>
-                            <span>{{ $item['label'] }}</span>
+                            <span class="nav-label">{{ $item['label'] }}</span>
                         </a>
                     @endif
                 @endforeach
             </nav>
-            <div class="border-t border-white/10 p-4 text-sm">
-                <a href="{{ route('profile.edit') }}" wire:navigate.hover class="block rounded-lg px-1 py-1 hover:bg-white/5 {{ request()->routeIs('profile.edit') ? 'bg-white/10' : '' }}">
-                    <div class="font-medium text-white">{{ auth()->user()->name }}</div>
-                    <div class="text-xs text-slate-300">{{ auth()->user()->role?->label() }} · Mi perfil</div>
+            <div class="nav-foot border-t border-white/10 p-4 text-sm">
+                <a href="{{ route('profile.edit') }}" wire:navigate.hover :title="sidebarMini ? 'Mi perfil' : null" aria-label="Mi perfil: {{ auth()->user()->name }}" class="block rounded-lg px-1 py-1 hover:bg-white/5 {{ request()->routeIs('profile.edit') ? 'bg-white/10' : '' }}">
+                    <span class="nav-mini-only mx-auto h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-semibold text-white">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                    <div class="nav-full-only font-medium text-white">{{ auth()->user()->name }}</div>
+                    <div class="nav-full-only text-xs text-slate-300">{{ auth()->user()->role?->label() }} · Mi perfil</div>
                 </a>
                 <form method="POST" action="{{ route('logout') }}" class="mt-3">
                     @csrf
-                    <button class="text-xs text-teal-200 hover:text-white">Cerrar sesión</button>
+                    <button class="nav-logout text-xs text-teal-200 hover:text-white" :title="sidebarMini ? 'Cerrar sesión' : null" aria-label="Cerrar sesión">
+                        <svg class="nav-mini-only h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2M10 12h10m0 0-3-3m3 3-3 3"/></svg>
+                        <span class="nav-full-only">Cerrar sesión</span>
+                    </button>
                 </form>
-                <p class="mt-3 px-1 text-[11px] text-slate-300">Versión {{ config('app.version') }}</p>
+                <p class="nav-full-only mt-3 px-1 text-[11px] text-slate-300">Versión {{ config('app.version') }}</p>
             </div>
         </aside>
 
