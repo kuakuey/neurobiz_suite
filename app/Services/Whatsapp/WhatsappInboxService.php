@@ -31,10 +31,17 @@ class WhatsappInboxService
         $value = is_array($change['value'] ?? null) ? $change['value'] : [];
         $field = (string) ($change['field'] ?? '');
         $names = $this->contactNames(is_array($value['contacts'] ?? null) ? $value['contacts'] : []);
+        $displayPhone = $this->text(
+            is_array($value['metadata'] ?? null) ? ($value['metadata']['display_phone_number'] ?? null) : null
+        );
 
         if ($field === 'messages') {
             foreach ($this->listOf($value['messages'] ?? null) as $message) {
-                $this->storeIncoming($account, $message, $names);
+                $this->storeIncoming($account, $message, $names, $displayPhone);
+            }
+
+            foreach ($this->listOf($value['message_echoes'] ?? null) as $message) {
+                $this->storePhoneEcho($account, $message, $names);
             }
 
             foreach ($this->listOf($value['statuses'] ?? null) as $status) {
@@ -159,7 +166,7 @@ class WhatsappInboxService
      * @param  array<string, mixed>  $message
      * @param  array<string, ?string>  $names
      */
-    private function storeIncoming(WhatsappAccount $account, array $message, array $names): void
+    private function storeIncoming(WhatsappAccount $account, array $message, array $names, ?string $displayPhone = null): void
     {
         $waMessageId = isset($message['id']) ? (string) $message['id'] : '';
         if ($waMessageId !== '' && WhatsappMessage::query()->where('wa_message_id', $waMessageId)->exists()) {
@@ -168,6 +175,12 @@ class WhatsappInboxService
 
         $waId = (string) ($message['from'] ?? '');
         if ($waId === '') {
+            return;
+        }
+
+        if ($this->isOwnLine($account, $waId, $displayPhone)) {
+            $this->storePhoneEcho($account, $message, $names);
+
             return;
         }
 
@@ -181,6 +194,23 @@ class WhatsappInboxService
 
         $this->touchConversation($conversation, $at, $body, inbound: true, unread: true);
         $this->automation->notifyIncoming($conversation, $stored);
+    }
+
+    private function isOwnLine(WhatsappAccount $account, string $from, ?string $displayPhone): bool
+    {
+        $fromNorm = PhoneNormalizer::normalized($from);
+        if ($fromNorm === null) {
+            return false;
+        }
+
+        foreach ([$account->display_phone, $displayPhone] as $candidate) {
+            $norm = PhoneNormalizer::normalized(is_string($candidate) ? $candidate : null);
+            if ($norm !== null && $norm === $fromNorm) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

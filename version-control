@@ -1,4 +1,4 @@
-8.13.0
+8.13.1
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.13.1 — Un WhatsApp que envías vos desde el celular de la línea no cuenta como mensaje nuevo ni avisa a n8n.
 - 8.13.0 — Al guardar un chat de WhatsApp como contacto, se abre un modal para revisar y cambiar los datos antes de confirmar.
 - 8.12.0 — Si un chat de WhatsApp requiere asesor, muestra una etiqueta roja y n8n recibe requiere_asesor en el data.
 - 8.11.2 — El bot global solo define el valor por defecto de los chats nuevos; los que ya existen no cambian.

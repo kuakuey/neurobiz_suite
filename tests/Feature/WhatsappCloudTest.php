@@ -451,6 +451,61 @@ class WhatsappCloudTest extends TestCase
         $this->assertTrue($fresh->withinServiceWindow());
     }
 
+    public function test_a_message_from_the_business_phone_is_not_a_new_inbound(): void
+    {
+        $account = $this->account();
+        $account->update(['display_phone' => '+593 99 900 0000']);
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Cristhian',
+            'last_inbound_at' => now()->subHours(3),
+            'unread_count' => 0,
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        $this->postWebhook([
+            'entry' => [[
+                'changes' => [[
+                    'field' => 'messages',
+                    'value' => [
+                        'metadata' => ['phone_number_id' => '1001', 'display_phone_number' => '593999000000'],
+                        'contacts' => [[
+                            'profile' => ['name' => 'Cristhian'],
+                            'wa_id' => '593995737927',
+                        ]],
+                        'messages' => [[
+                            'from' => '593999000000',
+                            'to' => '593995737927',
+                            'id' => 'wamid.MINE',
+                            'timestamp' => (string) now()->timestamp,
+                            'type' => 'text',
+                            'text' => ['body' => 'Lo mando yo desde el celular'],
+                        ]],
+                    ],
+                ]],
+            ]],
+        ])->assertOk();
+
+        $message = WhatsappMessage::query()->where('wa_message_id', 'wamid.MINE')->firstOrFail();
+        $this->assertSame('outbound', $message->direction);
+        $this->assertSame($conversation->id, $message->whatsapp_conversation_id);
+        $this->assertSame(0, $conversation->fresh()->unread_count);
+        $this->assertSame(0, OutboundEvent::query()->where('type', 'whatsapp.message.received')->count());
+
+        $this->app->terminate();
+        Http::assertNotSent(fn ($request) => ($request['type'] ?? null) === 'whatsapp.message.received');
+    }
+
     public function test_phone_history_fills_the_thread_without_marking_it_unread(): void
     {
         $account = $this->account();
