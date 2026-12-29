@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Livewire\Settings\Integrations;
+use App\Models\InboundWebhookLog;
 use App\Models\Integration;
 use App\Models\OutboundEvent;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -104,5 +106,41 @@ class AuthenticatedPagesTest extends TestCase
 
         $this->assertSame('sent', OutboundEvent::query()->where('event_id', 'evt-pending')->value('status'));
         Http::assertSent(fn ($request) => $request->url() === 'https://n8n.test/hook');
+    }
+
+    public function test_webhook_live_feed_shows_date_and_can_be_cleared(): void
+    {
+        config(['app.timezone' => 'America/Guayaquil']);
+        date_default_timezone_set('America/Guayaquil');
+        Carbon::setTestNow(Carbon::parse('2026-12-29 13:05:09', 'America/Guayaquil'));
+        $user = User::factory()->create(['role' => \App\Enums\Role::Admin]);
+        OutboundEvent::query()->create([
+            'event_id' => 'evt-clear',
+            'type' => 'person.created',
+            'destination' => 'n8n',
+            'payload' => ['name' => 'Ana'],
+            'status' => 'failed',
+            'attempts' => 1,
+            'last_error' => 'falló',
+        ]);
+        InboundWebhookLog::query()->create([
+            'provider' => 'whatsapp',
+            'event_type' => 'messages',
+            'processed' => true,
+            'signature_ok' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Integrations::class)
+            ->assertSee('29/12/2026')
+            ->assertSee('13:05:09')
+            ->assertSee('Vaciar')
+            ->call('clearLiveLogs')
+            ->assertDontSee('Vaciar')
+            ->assertDontSee('29/12/2026')
+            ->assertSee('Todavía no pasa nada');
+
+        $this->assertSame(0, OutboundEvent::query()->count());
+        $this->assertSame(0, InboundWebhookLog::query()->count());
     }
 }

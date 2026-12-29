@@ -99,6 +99,15 @@ class Integrations extends Component
         session()->flash('status', $event->fresh()?->status === 'sent' ? 'Enviado.' : 'No se pudo enviar.');
     }
 
+    public function clearLiveLogs(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        OutboundEvent::query()->delete();
+        InboundWebhookLog::query()->delete();
+        session()->flash('status', 'Se vació el registro en vivo.');
+    }
+
     public function render()
     {
         $whatsappReplyUrl = url('/webhooks/whatsapp/bot');

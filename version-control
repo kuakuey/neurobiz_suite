@@ -1,4 +1,4 @@
-8.13.4
+8.14.0
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,7 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.14.0 — En Integraciones, En vivo muestra fecha y hora y se puede vaciar el registro.
 - 8.13.4 — En celular hay más espacio entre el contenido y el menú inferior.
 - 8.13.3 — En celular el menú y el chat dejan un margen abajo, para que no queden pegados al borde.
 - 8.13.2 — En celular el menú inferior ya no deja un hueco de más abajo: la pantalla se usa hasta el borde.

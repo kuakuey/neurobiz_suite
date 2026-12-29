@@ -83,10 +83,22 @@
                     <p class="text-sm font-semibold text-navy">En vivo</p>
                     <p class="text-[11px] text-slate-500">Si llega, si falla o si está en cola. Se actualiza solo.</p>
                 </div>
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-                    Ahora
-                </span>
+                <div class="flex shrink-0 items-center gap-2">
+                    @if ($liveFeed !== [])
+                        <button
+                            type="button"
+                            wire:click="clearLiveLogs"
+                            wire:confirm="¿Vaciar todos los registros de En vivo? No se puede deshacer."
+                            class="text-[11px] font-medium text-rose-700 hover:underline"
+                        >
+                            Vaciar
+                        </button>
+                    @endif
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
+                        Ahora
+                    </span>
+                </div>
             </div>
             <ul class="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
                 @forelse ($liveFeed as $item)
@@ -100,7 +112,10 @@
                                 @endif
                             </div>
                             <div class="shrink-0 text-right">
-                                <p class="text-[11px] tabular-nums text-slate-400">{{ $item['at']?->timezone(config('app.timezone'))->format('H:i:s') }}</p>
+                                <p class="text-[11px] tabular-nums leading-tight text-slate-400">
+                                    <span class="block">{{ $item['at']?->timezone(config('app.timezone'))->format('d/m/Y') }}</span>
+                                    <span class="block">{{ $item['at']?->timezone(config('app.timezone'))->format('H:i:s') }}</span>
+                                </p>
                                 @if ($item['retryId'])
                                     <button type="button" wire:click="retry({{ $item['retryId'] }})" class="mt-1 text-[11px] font-medium text-teal-700">Reintentar</button>
                                 @endif
