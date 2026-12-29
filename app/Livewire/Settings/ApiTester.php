@@ -130,6 +130,7 @@ class ApiTester extends Component
             'people.show' => ['GET', '/api/v1/people/'.$this->requiredId(), []],
             'people.store' => ['POST', '/api/v1/people', $this->jsonBody()],
             'people.update' => ['PATCH', '/api/v1/people/'.$this->requiredId(), $this->jsonBody()],
+            'whatsapp.bot.deactivate' => ['POST', '/api/v1/whatsapp/bot/deactivate', ['conversation_id' => (int) $this->requiredId()]],
             default => ['GET', '/api/v1/events', $agendaQuery],
         };
     }
@@ -226,6 +227,7 @@ class ApiTester extends Component
     {
         return view('livewire.settings.api-tester', [
             'endpoints' => [
+                'whatsapp.bot.deactivate' => 'Desactivar bot de un chat · POST /api/v1/whatsapp/bot/deactivate',
                 'people.store' => 'Crear o actualizar contacto · POST /api/v1/people',
                 'people.update' => 'Editar contacto · PATCH /api/v1/people/{id}',
                 'people.show' => 'Ver contacto · GET /api/v1/people/{id}',

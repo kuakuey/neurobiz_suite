@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\EventsController;
 use App\Http\Controllers\Api\V1\PeopleController;
 use App\Http\Controllers\Api\V1\ProductsController;
 use App\Http\Controllers\Api\V1\WebhookLogsController;
+use App\Http\Controllers\Api\V1\WhatsappBotController;
 use App\Http\Controllers\Api\V1\WhatsappIngestionController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,7 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::get('/lead-sources', [WhatsappIngestionController::class, 'leadSources']);
     Route::post('/contacts/find-duplicates', [WhatsappIngestionController::class, 'findDuplicates']);
     Route::post('/whatsapp/messages', [WhatsappIngestionController::class, 'store']);
+    Route::post('/whatsapp/bot/deactivate', [WhatsappBotController::class, 'deactivate']);
 
     Route::get('/webhooks/inbound', [WebhookLogsController::class, 'inbound']);
     Route::post('/events/{event}/retry', [WebhookLogsController::class, 'retryOutbound']);

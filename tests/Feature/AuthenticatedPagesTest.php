@@ -36,6 +36,7 @@ class AuthenticatedPagesTest extends TestCase
         $this->get('/reports')->assertOk()->assertSee('B2B abiertos');
         $this->get('/settings/integrations')->assertOk()->assertSee('Webhook')->assertDontSee('Chatwoot')
             ->assertDontSee('Chatbot')->assertSee('WhatsApp')->assertSee('Probar APIs')
+            ->assertSee('Tools')
             ->assertSee('Cómo configurar')
             ->assertSee('No tienes que entender este texto')
             ->assertSee('n8n-nodes-base.webhook')
@@ -43,6 +44,13 @@ class AuthenticatedPagesTest extends TestCase
             ->assertSee('En vivo')
             ->assertSee('Todavía no pasa nada');
         $this->get('/settings/users')->assertOk()->assertSee('Nuevo usuario');
+        $this->get('/settings/integrations?tab=tools')->assertOk()
+            ->assertSee('Tools')
+            ->assertSee('Copiar nodo')
+            ->assertSee('Desactivar bot')
+            ->assertSee('/api/v1/whatsapp/bot/deactivate')
+            ->assertSee('n8n-nodes-base.httpRequest')
+            ->assertSee('Crear o actualizar contacto');
         $this->get('/settings/integrations?tab=apis')->assertOk()
             ->assertSee('Probar APIs')
             ->assertSee('Crear calendario')

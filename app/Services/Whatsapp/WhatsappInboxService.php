@@ -117,6 +117,60 @@ class WhatsappInboxService
         }
     }
 
+    public function setBotActive(WhatsappConversation $conversation, bool $active): WhatsappConversation
+    {
+        $wasOn = (bool) $conversation->bot_active;
+        if ($wasOn === $active) {
+            return $conversation;
+        }
+
+        $conversation->bot_active = $active;
+        if ($active) {
+            $conversation->needs_advisor = false;
+        }
+        $conversation->save();
+
+        $this->automation->notifyBotToggled($conversation, $active);
+
+        return $conversation;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function findConversation(array $data): ?WhatsappConversation
+    {
+        if (! empty($data['conversation_id'])) {
+            return WhatsappConversation::query()->find($data['conversation_id']);
+        }
+
+        $to = preg_replace('/\D+/', '', (string) ($data['to'] ?? '')) ?? '';
+        if ($to === '') {
+            return null;
+        }
+
+        $accounts = WhatsappAccount::query()->active()->get();
+        if (! empty($data['phone_number_id'])) {
+            $accounts = $accounts->where('phone_number_id', (string) $data['phone_number_id']);
+        }
+
+        if ($accounts->count() !== 1) {
+            return null;
+        }
+
+        $phone = PhoneNormalizer::toE164($to);
+
+        return WhatsappConversation::query()
+            ->where('whatsapp_account_id', $accounts->first()->id)
+            ->where(function ($query) use ($to, $phone) {
+                $query->where('wa_id', $to);
+                if ($phone) {
+                    $query->orWhere('phone_e164', $phone);
+                }
+            })
+            ->first();
+    }
+
     public function clearAdvisorRequest(WhatsappConversation $conversation): void
     {
         if (! $conversation->needs_advisor) {

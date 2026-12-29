@@ -44,7 +44,7 @@ class Integrations extends Component
         $this->n8n_header_value = (string) ($n8n?->credential('header_value') ?? '');
         $this->n8n_active = (bool) ($n8n?->is_active ?? false);
 
-        if (! in_array($this->tab, ['n8n', 'whatsapp', 'apis', 'logs'], true)) {
+        if (! in_array($this->tab, ['n8n', 'tools', 'whatsapp', 'apis', 'logs'], true)) {
             $this->tab = 'n8n';
         }
     }
@@ -128,6 +128,7 @@ class Integrations extends Component
             'whatsappReplyUrl' => $whatsappReplyUrl,
             'apiBase' => $apiBase,
             'n8nWorkflowJson' => $this->n8nWorkflowJson($whatsappReplyUrl, $apiBase),
+            'n8nToolGroups' => $this->n8nToolGroups($whatsappReplyUrl, $apiBase),
         ]);
     }
 
@@ -214,6 +215,117 @@ class Integrations extends Component
         };
     }
 
+    /**
+     * @return list<array{title: string, tools: list<array{id: string, title: string, blurb: string, method: string, url: string, bodyPreview: ?string, nodeJson: string}>}>
+     */
+    private function n8nToolGroups(string $whatsappReplyUrl, string $apiBase): array
+    {
+        $hmac = $this->n8n_hmac_secret !== '' ? $this->n8n_hmac_secret : 'TU_HMAC_SECRET';
+        $token = $this->apiToken !== null && $this->apiToken !== '' ? $this->apiToken : 'TU_TOKEN_API';
+        $hmacHeaders = [
+            ['name' => 'X-CRM-Token', 'value' => $hmac],
+            ['name' => 'Accept', 'value' => 'application/json'],
+        ];
+        $apiHeaders = [
+            ['name' => 'Authorization', 'value' => 'Bearer '.$token],
+            ['name' => 'Accept', 'value' => 'application/json'],
+        ];
+
+        return [
+            [
+                'title' => 'WhatsApp',
+                'tools' => [
+                    $this->n8nTool('wa-reply', 'Responder WhatsApp', 'Manda un texto por la misma línea del chat.', 'POST', $whatsappReplyUrl, $hmacHeaders, '={{ JSON.stringify({ conversation_id: $json.data.conversation_id, text: \'Hola, te escribimos desde NeuroBiz\' }) }}', '{ "conversation_id": 12, "text": "Hola, te escribimos desde NeuroBiz" }'),
+                    $this->n8nTool('wa-off', 'Desactivar bot', 'Apaga el bot de ese chat, como el interruptor del inbox.', 'POST', $apiBase.'/whatsapp/bot/deactivate', $apiHeaders, '={{ JSON.stringify({ conversation_id: $json.data.conversation_id }) }}', '{ "conversation_id": 12 }'),
+                    $this->n8nTool('wa-advisor', 'Pedir asesor', 'Marca el chat en rojo y apaga el bot.', 'POST', $whatsappReplyUrl, $hmacHeaders, '={{ JSON.stringify({ conversation_id: $json.data.conversation_id, requiere_asesor: true }) }}', '{ "conversation_id": 12, "requiere_asesor": true }'),
+                    $this->n8nTool('wa-ingest', 'Registrar mensaje', 'Crea o actualiza el contacto y deja el mensaje en su ficha.', 'POST', $apiBase.'/whatsapp/messages', $apiHeaders, json_encode(['phone' => '+593995737927', 'first_name' => 'Carlos', 'message' => 'Hola, quiero información'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                ],
+            ],
+            [
+                'title' => 'Contactos',
+                'tools' => [
+                    $this->n8nTool('people-upsert', 'Crear o actualizar contacto', 'Si el teléfono o el correo ya existen, actualiza. Si no, crea.', 'POST', $apiBase.'/people', $apiHeaders, json_encode(['name' => 'Carlos', 'phone' => '+593995737927', 'source' => 'n8n'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                    $this->n8nTool('people-show', 'Ver contacto', 'Cambia el número del final por el id del contacto.', 'GET', $apiBase.'/people/1', $apiHeaders),
+                    $this->n8nTool('people-update', 'Editar contacto', 'Cambia el número del final por el id del contacto.', 'PATCH', $apiBase.'/people/1', $apiHeaders, json_encode(['name' => 'Carlos Pérez', 'city' => 'Guayaquil'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                    $this->n8nTool('people-dupes', 'Buscar duplicados', 'Compara teléfono, correo o nombre antes de crear.', 'POST', $apiBase.'/contacts/find-duplicates', $apiHeaders, json_encode(['phone' => '+593995737927'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                ],
+            ],
+            [
+                'title' => 'Ventas',
+                'tools' => [
+                    $this->n8nTool('deal-create', 'Crear oportunidad', 'person_id sale del contacto. stage puede ser el slug, por ejemplo calificado.', 'POST', $apiBase.'/deals', $apiHeaders, json_encode(['person_id' => 1, 'title' => 'Lead WhatsApp', 'stage' => 'nuevo'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                    $this->n8nTool('deal-stage', 'Cambiar etapa', 'Cambia el número del medio por el id de la oportunidad.', 'PATCH', $apiBase.'/deals/1/stage', $apiHeaders, json_encode(['stage' => 'calificado'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                    $this->n8nTool('activity-create', 'Crear actividad', 'type: call, whatsapp, meeting, task o note.', 'POST', $apiBase.'/activities', $apiHeaders, json_encode(['person_id' => 1, 'title' => 'Seguimiento', 'type' => 'task'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                ],
+            ],
+            [
+                'title' => 'Agenda',
+                'tools' => [
+                    $this->n8nTool('agendas', 'Ver agendas', 'Reuniones programadas desde ahora.', 'GET', $apiBase.'/agendas', $apiHeaders),
+                    $this->n8nTool('events', 'Ver eventos', 'Filtra con from, to, calendar_id o status.', 'GET', $apiBase.'/events', $apiHeaders),
+                    $this->n8nTool('calendars', 'Ver calendarios', 'Lista los calendarios del CRM.', 'GET', $apiBase.'/calendars', $apiHeaders),
+                    $this->n8nTool('calendar-create', 'Crear calendario', 'Si no mandas horario, queda de lunes a viernes, 09:00 a 17:00.', 'POST', $apiBase.'/calendars', $apiHeaders, json_encode(['name' => 'Comercial', 'timezone' => 'America/Guayaquil'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
+                ],
+            ],
+            [
+                'title' => 'Catálogo',
+                'tools' => [
+                    $this->n8nTool('products', 'Ver productos', 'Opcional: ?q=nombre o ?type=servicio.', 'GET', $apiBase.'/products', $apiHeaders),
+                    $this->n8nTool('product-show', 'Ver producto', 'Cambia el número del final por el id del producto.', 'GET', $apiBase.'/products/1', $apiHeaders),
+                    $this->n8nTool('channels', 'Ver canales', 'Lista los canales de captación.', 'GET', $apiBase.'/channels', $apiHeaders),
+                    $this->n8nTool('lead-sources', 'Ver fuentes', 'Lista las fuentes de lead.', 'GET', $apiBase.'/lead-sources', $apiHeaders),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array{name: string, value: string}>  $headers
+     * @return array{id: string, title: string, blurb: string, method: string, url: string, bodyPreview: ?string, nodeJson: string}
+     */
+    private function n8nTool(string $id, string $title, string $blurb, string $method, string $url, array $headers, ?string $jsonBody = null, ?string $bodyPreview = null): array
+    {
+        $parameters = [
+            'method' => $method,
+            'url' => $url,
+            'sendHeaders' => true,
+            'headerParameters' => ['parameters' => $headers],
+            'options' => [],
+        ];
+
+        if ($jsonBody !== null) {
+            $parameters['sendBody'] = true;
+            $parameters['specifyBody'] = 'json';
+            $parameters['jsonBody'] = $jsonBody;
+        }
+
+        $workflow = [
+            'name' => 'NeuroBiz · '.$title,
+            'nodes' => [[
+                'parameters' => $parameters,
+                'id' => 'nb-tool-'.$id,
+                'name' => $title,
+                'type' => 'n8n-nodes-base.httpRequest',
+                'typeVersion' => 4.2,
+                'position' => [0, 0],
+            ]],
+            'connections' => new \stdClass,
+            'pinData' => new \stdClass,
+            'active' => false,
+            'settings' => ['executionOrder' => 'v1'],
+        ];
+
+        return [
+            'id' => $id,
+            'title' => $title,
+            'blurb' => $blurb,
+            'method' => $method,
+            'url' => $url,
+            'bodyPreview' => $bodyPreview ?? $jsonBody,
+            'nodeJson' => json_encode($workflow, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
+        ];
+    }
+
     private function n8nWorkflowJson(string $whatsappReplyUrl, string $apiBase): string
     {
         $hmac = $this->n8n_hmac_secret !== '' ? $this->n8n_hmac_secret : 'TU_HMAC_SECRET';
@@ -224,7 +336,7 @@ class Integrations extends Component
             'nodes' => [
                 [
                     'parameters' => [
-                        'content' => "## Qué hacer ahora\n1. Enciende este flujo (interruptor ON).\n2. Abre el cuadro Webhook y copia la URL de Production (no Test).\n3. Pégala en el CRM, marca Encender y pulsa Guardar.\n4. Si ves TU_TOKEN_API, genera la contraseña en el CRM y pégala aquí.",
+                        'content' => "## Qué hacer ahora\n1. Enciende este flujo (interruptor ON).\n2. Abre el cuadro Webhook y copia la URL de Production (no Test).\n3. Pégala en el CRM, marca Encender y pulsa Guardar.\n4. Si ves TU_TOKEN_API, genera la contraseña en el CRM y pégala aquí.\n5. El cuadro Desactivar bot apaga el bot de ese chat. Conéctalo cuando el flujo lo necesite.",
                         'height' => 300,
                         'width' => 340,
                         'color' => 6,
@@ -323,6 +435,27 @@ class Integrations extends Component
                     'type' => 'n8n-nodes-base.httpRequest',
                     'typeVersion' => 4.2,
                     'position' => [760, 560],
+                ],
+                [
+                    'parameters' => [
+                        'method' => 'POST',
+                        'url' => $apiBase.'/whatsapp/bot/deactivate',
+                        'sendHeaders' => true,
+                        'headerParameters' => [
+                            'parameters' => [
+                                ['name' => 'Authorization', 'value' => 'Bearer '.$token],
+                            ],
+                        ],
+                        'sendBody' => true,
+                        'specifyBody' => 'json',
+                        'jsonBody' => '={{ JSON.stringify({ conversation_id: $json.data.conversation_id }) }}',
+                        'options' => [],
+                    ],
+                    'id' => 'nb-deactivate-bot',
+                    'name' => 'Desactivar bot',
+                    'type' => 'n8n-nodes-base.httpRequest',
+                    'typeVersion' => 4.2,
+                    'position' => [1040, 160],
                 ],
             ],
             'connections' => [

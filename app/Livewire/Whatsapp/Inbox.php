@@ -130,7 +130,7 @@ class Inbox extends Component
             : 'Bot global desactivado. Los chats nuevos lo tendrán apagado.');
     }
 
-    public function toggleBot(WhatsappAutomation $automation): void
+    public function toggleBot(WhatsappInboxService $inbox): void
     {
         $conversation = $this->selectedConversation();
         if (! $conversation) {
@@ -139,13 +139,8 @@ class Inbox extends Component
 
         abort_unless($this->canReply($conversation), 403);
 
-        $conversation->bot_active = ! $conversation->bot_active;
-        if ($conversation->bot_active) {
-            $conversation->needs_advisor = false;
-        }
-        $conversation->save();
-
-        $automation->notifyBotToggled($conversation, (bool) $conversation->bot_active);
+        $inbox->setBotActive($conversation, ! (bool) $conversation->bot_active);
+        $conversation->refresh();
         $this->dispatch('toast', message: $conversation->bot_active ? 'Bot activado en este chat.' : 'Bot desactivado.');
     }
 

@@ -18,6 +18,7 @@ use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -1069,6 +1070,80 @@ class WhatsappCloudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('requiere_asesor', false);
         $this->assertFalse($conversation->fresh()->needs_advisor);
+    }
+
+    public function test_n8n_can_deactivate_a_chat_bot_via_api(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Cristhian',
+            'bot_active' => true,
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/whatsapp/bot/deactivate', [
+            'conversation_id' => $conversation->id,
+        ])->assertUnauthorized();
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/whatsapp/bot/deactivate', [])
+            ->assertStatus(422);
+
+        $this->postJson('/api/v1/whatsapp/bot/deactivate', [
+            'conversation_id' => 999999,
+        ])->assertNotFound();
+
+        $this->postJson('/api/v1/whatsapp/bot/deactivate', [
+            'conversation_id' => $conversation->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $conversation->id)
+            ->assertJsonPath('data.bot_active', false);
+
+        $this->assertFalse($conversation->fresh()->bot_active);
+
+        $this->postJson('/api/v1/whatsapp/bot/deactivate', [
+            'phone_number_id' => '1001',
+            'to' => '+593995737927',
+        ])->assertOk()->assertJsonPath('data.bot_active', false);
+    }
+
+    public function test_n8n_can_deactivate_a_chat_bot_via_reply_webhook(): void
+    {
+        $account = $this->account();
+        Integration::query()->create([
+            'type' => 'n8n',
+            'name' => 'n8n',
+            'base_url' => 'https://n8n.test/hook',
+            'is_active' => true,
+            'credentials' => ['webhook_url' => 'https://n8n.test/hook', 'hmac_secret' => 'n8n-secret'],
+        ]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'bot_active' => true,
+            'last_inbound_at' => now(),
+            'last_message_at' => now(),
+        ]);
+
+        Http::fake(['*' => Http::response('ok')]);
+
+        $this->postJson('/webhooks/whatsapp/bot', [
+            'conversation_id' => $conversation->id,
+            'bot_active' => false,
+        ], ['X-CRM-Token' => 'n8n-secret'])
+            ->assertOk()
+            ->assertJsonPath('bot_active', false);
+
+        $this->assertFalse($conversation->fresh()->bot_active);
+        $this->assertSame(1, OutboundEvent::query()->where('type', 'whatsapp.bot.deactivated')->count());
     }
 
     public function test_inbox_creates_a_demo_conversation_when_whatsapp_is_disconnected(): void

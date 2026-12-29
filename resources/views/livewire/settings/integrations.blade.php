@@ -1,5 +1,5 @@
-<div class="app-fill-md flex flex-col gap-3 overflow-hidden" wire:poll.5s.visible>
-    <x-page-header title="Integraciones" subtitle="WhatsApp, webhook y pruebas de API.">
+<div class="app-fill-md flex flex-col gap-3 overflow-hidden" @if ($tab === 'n8n') wire:poll.5s.visible @endif>
+    <x-page-header title="Integraciones" subtitle="WhatsApp, webhook, tools y pruebas de API.">
         @if ($tab === 'n8n')
             <x-slot:actions>
                 <button type="button" wire:click="openN8nHelp" class="btn btn-secondary" title="Cómo configurar el webhook" aria-label="Cómo configurar el webhook">
@@ -10,7 +10,7 @@
         @endif
     </x-page-header>
 
-    <x-segmented model="tab" :value="$tab" label="Integración" :options="['n8n' => 'Webhook', 'whatsapp' => 'WhatsApp', 'apis' => 'Probar APIs', 'logs' => 'Logs']" />
+    <x-segmented model="tab" :value="$tab" label="Integración" :options="['n8n' => 'Webhook', 'tools' => 'Tools', 'whatsapp' => 'WhatsApp', 'apis' => 'Probar APIs', 'logs' => 'Logs']" />
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     @if($tab === 'n8n')
@@ -57,7 +57,8 @@
 
             <section class="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p class="text-sm font-semibold text-navy">Paso 3 · Contraseña para que n8n lea el CRM</p>
-                <p class="text-xs text-slate-500">Solo si n8n también va a consultar contactos o productos. Pulsa el botón, copia la clave amarilla ya (después no la volvemos a mostrar) y pégala en n8n donde diga <code class="rounded bg-slate-100 px-1">TU_TOKEN_API</code>.</p>
+                <p class="text-xs text-slate-500">Sirve para leer contactos, productos y para apagar el bot de un chat. Pulsa el botón, copia la clave amarilla ya (después no la volvemos a mostrar) y pégala en n8n donde diga <code class="rounded bg-slate-100 px-1">TU_TOKEN_API</code>.</p>
+                <p class="text-xs text-slate-500">Apagar bot: <code class="break-all rounded bg-slate-100 px-1">POST {{ $apiBase }}/whatsapp/bot/deactivate</code> con <code class="rounded bg-slate-100 px-1">{"conversation_id": 12}</code>. También puedes mandar <code class="rounded bg-slate-100 px-1">bot_active: false</code> al webhook de respuesta.</p>
                 <button type="button" wire:click="generateApiToken" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">Generar contraseña del CRM</button>
                 @if($apiToken)
                     <p class="break-all rounded bg-amber-50 p-2 text-xs">{{ $apiToken }}</p>
@@ -127,6 +128,59 @@
                 @endforelse
             </ul>
         </aside>
+        </div>
+    @endif
+
+    @if($tab === 'tools')
+        <div class="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p class="text-sm text-slate-600">Cada recuadro es un HTTP Request de n8n ya armado. Pulsa <strong>Copiar nodo</strong>, ve a n8n, <strong>⋮ → Import from JSON</strong> y pega. Si ves <code class="rounded bg-slate-100 px-1">TU_TOKEN_API</code>, genera la contraseña y copia otra vez.</p>
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    <button type="button" wire:click="generateApiToken" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">Generar contraseña del CRM</button>
+                    @if ($apiToken)
+                        <p class="break-all rounded bg-amber-50 p-2 text-xs">{{ $apiToken }}</p>
+                    @endif
+                </div>
+            </section>
+
+            @foreach ($n8nToolGroups as $group)
+                <section>
+                    <h2 class="mb-2 text-sm font-semibold text-navy">{{ $group['title'] }}</h2>
+                    <div class="grid gap-3 lg:grid-cols-2">
+                        @foreach ($group['tools'] as $tool)
+                            <article wire:key="n8n-tool-{{ $tool['id'] }}" class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" x-data="{ copied: '' }">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-navy">{{ $tool['title'] }}</p>
+                                        <p class="mt-0.5 text-xs text-slate-500">{{ $tool['blurb'] }}</p>
+                                    </div>
+                                    <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">{{ $tool['method'] }}</span>
+                                </div>
+                                <p class="mt-2 break-all font-mono text-[11px] text-slate-500">{{ $tool['url'] }}</p>
+                                @if ($tool['bodyPreview'])
+                                    <pre class="no-scrollbar mt-2 max-h-28 overflow-auto rounded-lg bg-slate-950 px-3 py-2 text-[11px] leading-relaxed text-slate-300">{{ $tool['bodyPreview'] }}</pre>
+                                @endif
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-primary btn-sm"
+                                        x-on:click="navigator.clipboard.writeText(@js($tool['nodeJson'])); copied = 'nodo'; setTimeout(() => copied = '', 1800)"
+                                    >
+                                        <span x-text="copied === 'nodo' ? 'Copiado' : 'Copiar nodo'">Copiar nodo</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-secondary btn-sm"
+                                        x-on:click="navigator.clipboard.writeText(@js($tool['url'])); copied = 'url'; setTimeout(() => copied = '', 1800)"
+                                    >
+                                        <span x-text="copied === 'url' ? 'Copiado' : 'Copiar URL'">Copiar URL</span>
+                                    </button>
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
         </div>
     @endif
 
@@ -209,7 +263,7 @@
                         <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-semibold text-violet-800">8</span>
                         <div class="min-w-0">
                             <p>Opcional: si n8n también debe leer el CRM (contactos, productos), pulsa <strong>Generar contraseña del CRM</strong>, copia la clave amarilla ya, y en n8n pégala en el cuadro <strong>Listar productos</strong> donde veas <code class="rounded bg-slate-100 px-1">TU_TOKEN_API</code>.</p>
-                            <p class="mt-2 text-xs text-slate-500">El recetario que importaste ya sabe responder un WhatsApp. Si no quieres que conteste solo, en n8n apaga o borra el cuadro <strong>Responder WhatsApp</strong>.</p>
+                            <p class="mt-2 text-xs text-slate-500">El recetario que importaste ya sabe responder un WhatsApp y tiene el cuadro <strong>Desactivar bot</strong>. Conéctalo cuando quieras apagar el bot de ese chat. Si no quieres que conteste solo, en n8n apaga o borra el cuadro <strong>Responder WhatsApp</strong>.</p>
                         </div>
                     </li>
                 </ol>

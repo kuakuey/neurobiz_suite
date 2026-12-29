@@ -40,10 +40,10 @@
             </select>
         </div>
 
-        @if (in_array($endpoint, ['events.show', 'calendars.show', 'products.show', 'people.show', 'people.update'], true))
+        @if (in_array($endpoint, ['events.show', 'calendars.show', 'products.show', 'people.show', 'people.update', 'whatsapp.bot.deactivate'], true))
             <div>
-                <label class="text-xs font-medium uppercase tracking-wide text-slate-500">ID</label>
-                <input type="text" wire:model="resourceId" class="mt-1 w-full rounded-lg border-slate-300 text-sm" placeholder="ID del recurso">
+                <label class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $endpoint === 'whatsapp.bot.deactivate' ? 'ID del chat' : 'ID' }}</label>
+                <input type="text" wire:model="resourceId" class="mt-1 w-full rounded-lg border-slate-300 text-sm" placeholder="{{ $endpoint === 'whatsapp.bot.deactivate' ? 'conversation_id' : 'ID del recurso' }}">
             </div>
         @endif
 
