@@ -282,7 +282,7 @@
                class="bottom-nav-item {{ $dashboard['active'] ? 'is-active' : '' }}"
                @if ($dashboard['active']) aria-current="page" @endif>
                 <span class="bottom-nav-icon">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $dashboard['icon'] !!}</svg>
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $dashboard['icon'] !!}</svg>
                 </span>
                 <span>{{ $dashboard['label'] }}</span>
             </a>
@@ -294,7 +294,7 @@
                         :class="{ 'is-open': sheet === '{{ $item['key'] }}' }"
                         :aria-expanded="sheet === '{{ $item['key'] }}' ? 'true' : 'false'">
                     <span class="bottom-nav-icon">
-                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $item['icon'] !!}</svg>
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{!! $item['icon'] !!}</svg>
                     </span>
                     <span>{{ $item['label'] }}</span>
                 </button>
@@ -306,7 +306,7 @@
                     :class="{ 'is-open': sheet === 'more' }"
                     :aria-expanded="sheet === 'more' ? 'true' : 'false'">
                 <span class="bottom-nav-icon">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h.01M12 12h.01M19 12h.01"/>
                         <circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>
                     </svg>

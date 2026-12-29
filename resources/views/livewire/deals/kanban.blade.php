@@ -15,7 +15,7 @@
 @endphp
 
 <div
-    class="app-fill-md no-scrollbar flex flex-col gap-3 overflow-y-auto max-md:pb-[calc(var(--nav-h)+var(--safe-b))]"
+    class="app-fill-md no-scrollbar flex flex-col gap-3 overflow-y-auto"
     wire:poll.60s.visible
     x-data="window.neurobizPipelineBoard()"
     x-on:livewire:navigated.window="$wire.$refresh()"

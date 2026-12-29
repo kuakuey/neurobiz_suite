@@ -219,8 +219,9 @@
 /* ------------------------------------------------------------------ */
 
 :root {
-    --nav-h: 4.25rem; /* alto de la barra inferior móvil */
+    --nav-h: 3.5rem; /* alto de la barra inferior móvil */
     --safe-b: env(safe-area-inset-bottom, 0px);
+    --edge-b: 1.5rem; /* hueco entre el contenido y el menú inferior */
 }
 
 /* Pantallas que necesitan todo el alto (chat) ocultan la barra inferior. */
@@ -469,16 +470,32 @@ body.nav-hidden {
     /* ---- Contenedor principal y alturas ---------------------------- */
     .app-main {
         @apply min-w-0 flex-1 px-4 pt-4 lg:px-8 xl:pb-6 xl:pt-6;
-        /* padding-bottom: calc(var(--nav-h) + var(--safe-b) + 1rem); */
+        padding-bottom: calc(var(--nav-h) + var(--safe-b) + var(--edge-b));
+    }
+
+    body.nav-hidden .app-main {
+        padding-bottom: var(--edge-b);
+    }
+
+    @media (min-width: 1280px) {
+        .app-main,
+        body.nav-hidden .app-main {
+            padding-bottom: 1.5rem;
+        }
     }
 
     .app-fill {
-        height: calc(100dvh - 2rem - var(--nav-h) - var(--safe-b));
+        /* 1rem = padding-top de .app-main en móvil (pt-4). */
+        height: calc(100dvh - 1rem - var(--nav-h) - var(--safe-b) - var(--edge-b));
+    }
+
+    body.nav-hidden .app-fill {
+        height: calc(100dvh - 1rem - var(--edge-b));
     }
 
     /* ---- Barra inferior móvil + hojas ------------------------------ */
     .bottom-nav {
-        @apply fixed inset-x-0 bottom-0 z-50 flex items-stretch justify-around px-2 pt-1.5 xl:hidden;
+        @apply fixed inset-x-0 bottom-0 z-50 flex items-stretch justify-around px-2 pt-1 xl:hidden;
         height: calc(var(--nav-h) + var(--safe-b));
         padding-bottom: var(--safe-b);
         background-color: rgb(255 255 255 / 0.88);
@@ -498,7 +515,7 @@ body.nav-hidden {
     }
 
     .bottom-nav-icon {
-        @apply flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200;
+        @apply flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200;
     }
 
     .bottom-nav-item.is-active,
@@ -604,13 +621,21 @@ body.nav-hidden {
    que nada quede oculto bajo la barra inferior (calendarios apilados). */
 @media (max-width: 767px) {
     .app-fill-md {
-        min-height: calc(100dvh - 2rem - var(--nav-h) - var(--safe-b));
+        min-height: calc(100dvh - 1rem - var(--nav-h) - var(--safe-b) - var(--edge-b));
+    }
+
+    body.nav-hidden .app-fill-md {
+        min-height: calc(100dvh - 1rem - var(--edge-b));
     }
 }
 
 @media (min-width: 768px) {
     .app-fill-md {
-        height: calc(100dvh - 2rem - var(--nav-h) - var(--safe-b));
+        height: calc(100dvh - 1rem - var(--nav-h) - var(--safe-b) - var(--edge-b));
+    }
+
+    body.nav-hidden .app-fill-md {
+        height: calc(100dvh - 1rem - var(--edge-b));
     }
 }
 

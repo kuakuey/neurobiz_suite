@@ -1,4 +1,4 @@
-8.13.1
+8.13.4
 
 SemVer: MAYOR.MENOR.PARCHE
 La primera línea es la versión vigente. La app la lee desde ahí.
@@ -9,6 +9,9 @@ Al subir un número, los de la derecha vuelven a 0.
 - PARCHE: corrección de errores. Ejemplo: 1.4.2 → 1.4.3
 
 Historial
+- 8.13.4 — En celular hay más espacio entre el contenido y el menú inferior.
+- 8.13.3 — En celular el menú y el chat dejan un margen abajo, para que no queden pegados al borde.
+- 8.13.2 — En celular el menú inferior ya no deja un hueco de más abajo: la pantalla se usa hasta el borde.
 - 8.13.1 — Un WhatsApp que envías vos desde el celular de la línea no cuenta como mensaje nuevo ni avisa a n8n.
 - 8.13.0 — Al guardar un chat de WhatsApp como contacto, se abre un modal para revisar y cambiar los datos antes de confirmar.
 - 8.12.0 — Si un chat de WhatsApp requiere asesor, muestra una etiqueta roja y n8n recibe requiere_asesor en el data.

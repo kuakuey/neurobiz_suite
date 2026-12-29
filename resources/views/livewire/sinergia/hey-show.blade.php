@@ -127,7 +127,7 @@
                 @endforelse
             </div>
 
-            <div class="shrink-0 border-t border-slate-100 bg-white p-3">
+            <div class="shrink-0 border-t border-slate-100 bg-white p-3 pb-[max(1.25rem,calc(0.75rem+env(safe-area-inset-bottom,0px)))]">
                 @if ($conversation->isClosed())
                     <p class="rounded-xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-500">Conversación cerrada</p>
                 @elseif ($taskCompleted)

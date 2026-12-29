@@ -36,17 +36,17 @@
     ];
 @endphp
 
-<div class="space-y-4" wire:poll.15s.visible>
+<div class="app-fill flex flex-col gap-4 overflow-hidden" wire:poll.15s.visible>
     <style>
         .wa-layout {
             display: grid;
             gap: 1rem;
-            min-height: 32rem;
+            min-height: 0;
+            flex: 1;
         }
         @media (min-width: 1024px) {
             .wa-layout {
                 grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
-                height: calc(100vh - 11rem);
             }
         }
         .wa-thread-bg {
@@ -113,7 +113,7 @@
                 @endif
             </div>
 
-            <ul class="min-h-0 flex-1 divide-y divide-violet-100/60 overflow-y-auto">
+            <ul class="min-h-0 flex-1 divide-y divide-violet-100/60 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)] lg:pb-0">
                 @forelse ($conversations as $conversation)
                     @php($isOpen = $selectedConversation && $selectedConversation->id === $conversation->id)
                     <li wire:key="wa-chat-{{ $conversation->id }}">
@@ -279,7 +279,7 @@
                     @endforelse
                 </div>
 
-                <div class="border-t border-violet-100/80 bg-white/70 p-3">
+                <div class="border-t border-violet-100/80 bg-white/70 p-3 pb-[max(1.25rem,calc(0.75rem+env(safe-area-inset-bottom,0px)))]">
                     @if ($canReply && $selectedConversation->withinServiceWindow() && $selectedConversation->bot_active)
                         <p class="px-1 text-sm text-slate-500">El bot está atendiendo este chat. Apágalo para escribir.</p>
                     @elseif ($canReply && $selectedConversation->withinServiceWindow())
