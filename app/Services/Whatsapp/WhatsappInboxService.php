@@ -120,18 +120,35 @@ class WhatsappInboxService
         $conversation->save();
     }
 
-    public function saveAsContact(WhatsappConversation $conversation, User $owner): Person
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function saveAsContact(WhatsappConversation $conversation, User $owner, array $attributes = []): Person
     {
+        $name = trim((string) ($attributes['name'] ?? ''));
+        if ($name === '') {
+            $name = $conversation->name ?: ($conversation->phone_e164 ?: 'Contacto WhatsApp');
+        }
+
+        $phone = trim((string) ($attributes['phone'] ?? ''));
+        if ($phone === '') {
+            $phone = $conversation->phone_e164 ?: $conversation->wa_id;
+        }
+
+        $profile = is_array($attributes['profile'] ?? null) ? $attributes['profile'] : [];
+        $profile['channel'] = $profile['channel'] ?? 'WhatsApp';
+        $profile['inbox_name'] = $profile['inbox_name'] ?? $conversation->account?->name;
+
         $person = $this->people->upsert([
-            'name' => $conversation->name ?: ($conversation->phone_e164 ?: 'Contacto WhatsApp'),
-            'phone' => $conversation->phone_e164 ?: $conversation->wa_id,
+            'name' => $name,
+            'phone' => $phone,
+            'email' => $attributes['email'] ?? null,
             'source' => 'whatsapp',
-            'profile' => array_filter([
-                'channel' => 'WhatsApp',
-                'inbox_name' => $conversation->account?->name,
-            ]),
+            'notes' => $attributes['notes'] ?? null,
+            'profile' => array_filter($profile, fn (mixed $value) => $value !== null && $value !== '' && $value !== []),
         ], $owner->id);
 
+        $conversation->name = $name;
         $conversation->person_id = $person->id;
         $conversation->save();
 

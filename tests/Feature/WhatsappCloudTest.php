@@ -192,17 +192,84 @@ class WhatsappCloudTest extends TestCase
             ->assertSee('Agregar a contactos')
             ->assertDontSeeHtml('wire:click="openPlusModal"')
             ->assertDontSee('Contacto')
+            ->call('openSaveContactModal')
+            ->assertSet('crmModal', 'contact')
+            ->assertSet('contactName', 'Nuevo lead')
+            ->assertSet('contactPhone', '+593995737927')
+            ->assertSet('contactChannel', 'WhatsApp')
+            ->assertSet('contactCountry', 'Ecuador')
+            ->assertSee('Guardar contacto')
+            ->assertSee('Revisa los datos y cambia lo que haga falta antes de guardarlo en el CRM.')
+            ->set('contactName', 'Ana Ruiz')
+            ->set('contactEmail', 'ana@neurobiz.local')
+            ->set('contactCity', 'Cuenca')
             ->call('saveAsContact')
+            ->assertSet('crmModal', null)
             ->assertSee('Contacto')
             ->assertSeeHtml('wire:click="openPlusModal"')
             ->assertDontSee('Agregar a contactos')
             ->assertDispatched('person-saved')
+            ->assertDispatched('toast', message: 'Se guardó Ana Ruiz.')
             ->assertNoRedirect();
 
         $person = Person::query()->where('phone_e164', '+593995737927')->firstOrFail();
         $this->assertSame($person->id, $conversation->fresh()->person_id);
+        $this->assertSame('Ana Ruiz', $person->name);
+        $this->assertSame('Ana Ruiz', $conversation->fresh()->name);
+        $this->assertSame('ana@neurobiz.local', $person->email);
+        $this->assertSame('Cuenca', $person->city);
         $this->assertSame('whatsapp', $person->source);
         $this->assertSame($user->id, $person->owner_id);
+    }
+
+    public function test_saving_a_contact_from_whatsapp_requires_a_name(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Nuevo lead',
+            'last_inbound_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->call('openSaveContactModal')
+            ->set('contactName', '')
+            ->call('saveAsContact')
+            ->assertHasErrors(['contactName' => 'required'])
+            ->assertSet('crmModal', 'contact');
+
+        $this->assertNull($conversation->fresh()->person_id);
+        $this->assertSame(0, Person::query()->where('phone_e164', '+593995737927')->count());
+    }
+
+    public function test_canceling_the_save_contact_modal_does_not_create_the_contact(): void
+    {
+        $account = $this->account();
+        $user = User::factory()->create(['role' => Role::Admin]);
+        $conversation = WhatsappConversation::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'wa_id' => '593995737927',
+            'phone_e164' => '+593995737927',
+            'name' => 'Nuevo lead',
+            'last_inbound_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Inbox::class)
+            ->call('selectConversation', $conversation->id)
+            ->call('openSaveContactModal')
+            ->assertSet('crmModal', 'contact')
+            ->call('closeCrmModal')
+            ->assertSet('crmModal', null)
+            ->assertSee('Agregar a contactos');
+
+        $this->assertNull($conversation->fresh()->person_id);
+        $this->assertSame(0, Person::query()->count());
     }
 
     public function test_chat_can_add_an_activity_to_the_contact_history(): void

@@ -4,13 +4,16 @@ namespace App\Livewire\Whatsapp;
 
 use App\Models\Activity;
 use App\Models\Offering;
+use App\Models\Person;
 use App\Models\Pipeline;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Services\DealService;
+use App\Services\PersonMatcher;
 use App\Services\Whatsapp\WhatsappAutomation;
 use App\Services\Whatsapp\WhatsappDemo;
 use App\Services\Whatsapp\WhatsappInboxService;
+use App\Support\IncomingContact;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -48,6 +51,30 @@ class Inbox extends Component
 
     public ?int $dealOfferingId = null;
 
+    public string $contactName = '';
+
+    public string $contactPhone = '';
+
+    public string $contactEmail = '';
+
+    public string $contactChannel = '';
+
+    public string $contactInbox = '';
+
+    public string $contactCity = '';
+
+    public string $contactCountry = '';
+
+    public string $contactCompany = '';
+
+    public string $contactType = 'lead';
+
+    public string $contactLabels = '';
+
+    public string $contactNotes = '';
+
+    public bool $contactExists = false;
+
     public function mount(): void
     {
         $requested = request()->integer('conversacion');
@@ -69,6 +96,7 @@ class Inbox extends Component
         $this->accountId = $accountId ?: null;
         $this->selected = null;
         $this->draft = '';
+        $this->closeCrmModal();
     }
 
     public function selectConversation(int $conversationId): void
@@ -79,6 +107,7 @@ class Inbox extends Component
 
         $this->selected = $conversationId;
         $this->draft = '';
+        $this->closeCrmModal();
         $this->resetErrorBag();
         $this->markRead($conversationId);
     }
@@ -87,6 +116,7 @@ class Inbox extends Component
     {
         $this->selected = null;
         $this->draft = '';
+        $this->closeCrmModal();
     }
 
     public function toggleGlobalBot(WhatsappAutomation $automation): void
@@ -157,6 +187,35 @@ class Inbox extends Component
         $this->draft = '';
     }
 
+    public function openSaveContactModal(PersonMatcher $matcher): void
+    {
+        $conversation = $this->selectedConversation();
+        if (! $conversation || $conversation->person_id) {
+            return;
+        }
+
+        abort_unless(auth()->user()?->canEditAnyCrm(), 403);
+
+        $phone = $conversation->phone_e164 ?: ($conversation->wa_id ? '+'.$conversation->wa_id : '');
+        $existing = $matcher->find(['phone' => $phone]);
+        $profile = $existing?->profile ?? [];
+
+        $this->contactExists = $existing !== null;
+        $this->contactName = $existing?->name ?: $conversation->displayName();
+        $this->contactPhone = $existing?->phone_raw ?: ($existing?->phone_e164 ?: $phone);
+        $this->contactEmail = $existing?->email ?? '';
+        $this->contactChannel = (string) ($profile['channel'] ?? 'WhatsApp');
+        $this->contactInbox = (string) ($profile['inbox_name'] ?? $conversation->account?->name ?? '');
+        $this->contactCity = (string) ($profile['city'] ?? '');
+        $this->contactCountry = (string) ($profile['country'] ?? (str_starts_with($phone, '+593') ? 'Ecuador' : ''));
+        $this->contactCompany = (string) ($profile['company_name'] ?? '');
+        $this->contactType = $existing?->contactType() ?? 'lead';
+        $this->contactLabels = $existing ? implode(', ', $existing->labels()) : '';
+        $this->contactNotes = $existing?->notes ?? '';
+        $this->crmModal = 'contact';
+        $this->resetErrorBag();
+    }
+
     public function saveAsContact(WhatsappInboxService $inbox): void
     {
         $conversation = $this->selectedConversation();
@@ -166,10 +225,43 @@ class Inbox extends Component
 
         abort_unless(auth()->user()?->canEditAnyCrm(), 403);
 
-        $person = $inbox->saveAsContact($conversation, auth()->user());
+        $data = $this->validate([
+            'contactName' => ['required', 'string', 'max:255'],
+            'contactPhone' => ['nullable', 'string', 'max:40'],
+            'contactEmail' => ['nullable', 'email', 'max:255'],
+            'contactChannel' => ['nullable', 'string', 'max:80'],
+            'contactInbox' => ['nullable', 'string', 'max:120'],
+            'contactCity' => ['nullable', 'string', 'max:120'],
+            'contactCountry' => ['nullable', 'string', 'max:120'],
+            'contactCompany' => ['nullable', 'string', 'max:255'],
+            'contactType' => ['nullable', 'string', 'max:40'],
+            'contactLabels' => ['nullable', 'string', 'max:500'],
+            'contactNotes' => ['nullable', 'string'],
+        ], [
+            'contactName.required' => 'Escribe el nombre del contacto.',
+            'contactEmail.email' => 'Escribe un correo válido.',
+        ]);
+
+        $person = $inbox->saveAsContact($conversation, auth()->user(), [
+            'name' => $data['contactName'],
+            'phone' => $data['contactPhone'] ?: ($conversation->phone_e164 ?: $conversation->wa_id),
+            'email' => $data['contactEmail'] ?? null,
+            'notes' => $data['contactNotes'] ?? null,
+            'profile' => IncomingContact::editableProfile([
+                'channel' => $data['contactChannel'] ?? null,
+                'inbox_name' => $data['contactInbox'] ?? null,
+                'city' => $data['contactCity'] ?? null,
+                'country' => $data['contactCountry'] ?? null,
+                'company_name' => $data['contactCompany'] ?? null,
+                'contact_type' => $data['contactType'] ?? null,
+                'labels' => $data['contactLabels'] ?? null,
+            ]),
+        ]);
+
         $this->selected = $conversation->id;
+        $this->closeCrmModal();
         $this->dispatch('person-saved', id: $person->id);
-        $this->dispatch('toast', message: 'Contacto guardado.');
+        $this->dispatch('toast', message: 'Se guardó '.$person->name.'.');
     }
 
     public function openPlusModal(): void
@@ -197,6 +289,7 @@ class Inbox extends Component
     {
         $this->crmModal = null;
         $this->crmTab = 'historial';
+        $this->contactExists = false;
         $this->resetErrorBag();
     }
 
@@ -363,6 +456,7 @@ class Inbox extends Component
             : collect();
 
         $crmOpen = $this->crmModal === 'plus';
+        $contactOpen = $this->crmModal === 'contact';
         $pipelines = $crmOpen
             ? Pipeline::query()->with('stages')->orderBy('id')->get()
             : collect();
@@ -383,6 +477,7 @@ class Inbox extends Component
             'offerings' => $crmOpen
                 ? Offering::query()->orderBy('name')->get(['id', 'name'])
                 : collect(),
+            'knownLabels' => $contactOpen ? Person::knownLabels() : [],
         ]);
     }
 

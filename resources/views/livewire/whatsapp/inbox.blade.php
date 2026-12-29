@@ -211,7 +211,7 @@
                                 </svg>
                             </a>
                         @elseif ($canSaveContact)
-                            <button type="button" wire:click="saveAsContact" class="btn-icon hover:text-violet-700" title="Agregar a contactos" aria-label="Agregar a contactos">
+                            <button type="button" wire:click="openSaveContactModal" class="btn-icon hover:text-violet-700" title="Agregar a contactos" aria-label="Agregar a contactos">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <circle cx="10" cy="8" r="3.2"/>
                                     <path stroke-linecap="round" d="M3.8 19c1.1-3.2 3.2-4.8 6.2-4.8 1.2 0 2.3.3 3.2.8"/>
@@ -322,6 +322,84 @@
             @endif
         </section>
     </div>
+
+    @if ($crmModal === 'contact')
+        @teleport('body')
+            <x-modal
+                title="Guardar contacto"
+                subtitle="Revisa los datos y cambia lo que haga falta antes de guardarlo en el CRM."
+                kicker="WhatsApp"
+                close="closeCrmModal"
+                form="saveAsContact"
+                size="xl"
+                body-class="grid content-start gap-4 md:grid-cols-2"
+            >
+                @if ($contactExists)
+                    <p class="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 md:col-span-2">Este número ya está en Contactos. Al confirmar se actualiza esa ficha.</p>
+                @endif
+                <label class="block md:col-span-2">
+                    <span class="field-label">Nombre</span>
+                    <input type="text" wire:model="contactName" class="mt-1 w-full" autofocus>
+                    @error('contactName') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="field-label">Teléfono</span>
+                    <input type="text" wire:model="contactPhone" placeholder="09xxxxxxxx o +593..." class="mt-1 w-full">
+                    @error('contactPhone') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="field-label">Correo <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="email" wire:model="contactEmail" class="mt-1 w-full">
+                    @error('contactEmail') <span class="field-error block">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="field-label">Canal</span>
+                    <input type="text" wire:model="contactChannel" class="mt-1 w-full">
+                </label>
+                <label class="block">
+                    <span class="field-label">Bandeja</span>
+                    <input type="text" wire:model="contactInbox" class="mt-1 w-full">
+                </label>
+                <label class="block">
+                    <span class="field-label">Ciudad <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="text" wire:model="contactCity" class="mt-1 w-full">
+                </label>
+                <label class="block">
+                    <span class="field-label">País <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="text" wire:model="contactCountry" class="mt-1 w-full">
+                </label>
+                <label class="block">
+                    <span class="field-label">Empresa que indica <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="text" wire:model="contactCompany" class="mt-1 w-full">
+                </label>
+                <label class="block">
+                    <span class="field-label">Tipo</span>
+                    <select wire:model="contactType" class="mt-1 w-full !pr-8">
+                        @foreach (\App\Models\Person::CONTACT_TYPES as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block md:col-span-2">
+                    <span class="field-label">Etiqueta <span class="font-normal text-slate-400">· opcional</span></span>
+                    <input type="text" wire:model="contactLabels" list="wa-contact-labels" placeholder="Cliente, VIP, interesado…" class="mt-1 w-full">
+                    <datalist id="wa-contact-labels">
+                        @foreach ($knownLabels as $knownLabel)
+                            <option value="{{ $knownLabel }}"></option>
+                        @endforeach
+                    </datalist>
+                </label>
+                <label class="block md:col-span-2">
+                    <span class="field-label">Notas <span class="font-normal text-slate-400">· opcional</span></span>
+                    <textarea wire:model="contactNotes" rows="3" class="mt-1 w-full"></textarea>
+                </label>
+                <x-slot:footer>
+                    <button type="button" wire:click="closeCrmModal" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar contacto</button>
+                </x-slot:footer>
+            </x-modal>
+        @endteleport
+    @endif
 
     @if ($crmModal === 'plus')
         @teleport('body')
